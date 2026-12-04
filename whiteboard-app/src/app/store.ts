@@ -109,7 +109,8 @@ export const useApp = create<State>((set, get) => ({
   async createWorkspace(name) {
     const { workspace, page } = await repo.createWorkspace(name)
     // Ask the browser not to evict local data once there is something worth keeping (spec §8).
-    void navigator.storage?.persist?.()
+    // Firefox may show a permission prompt; the request can be dropped on reload. Best effort.
+    void navigator.storage?.persist?.().catch(() => undefined)
     set({ workspaces: await repo.listWorkspaces() })
     await get().openWorkspace(workspace.id, page.id)
   },

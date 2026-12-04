@@ -73,6 +73,16 @@ test('EC-09 full use without ever connecting GitHub', async ({
 
   // Dismissed hints stay dismissed.
   await page.locator('.hint').getByRole('button', { name: 'Dismiss' }).click()
+  // Let the dismissal reach IndexedDB before reloading (a reload aborts in-flight writes).
+  await expect
+    .poll(() =>
+      page.evaluate(async () =>
+        (await window.__wb.db.settings.toArray()).some((s) =>
+          s.key.startsWith('hintDismissed:'),
+        ),
+      ),
+    )
+    .toBe(true)
   await page.reload()
   await waitForCanvas(page)
   await expect(page.locator('.hint')).toHaveCount(0)

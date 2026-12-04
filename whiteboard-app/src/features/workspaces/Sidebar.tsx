@@ -334,10 +334,13 @@ function BrowserOnlyHint({
 function StorageUsage() {
   const [text, setText] = useState('')
   useEffect(() => {
-    void navigator.storage?.estimate?.().then(({ usage = 0, quota = 0 }) => {
-      const mb = (n: number) => (n / 1024 / 1024).toFixed(1)
-      setText(`Storage: ${mb(usage)} MB${quota ? ` of ${mb(quota)} MB` : ''}`)
-    })
+    void navigator.storage
+      ?.estimate?.()
+      .then(({ usage = 0, quota = 0 }) => {
+        const mb = (n: number) => (n / 1024 / 1024).toFixed(1)
+        setText(`Storage: ${mb(usage)} MB${quota ? ` of ${mb(quota)} MB` : ''}`)
+      })
+      .catch(() => undefined) // unavailable or page closing: just show nothing
   }, [])
   return <p className="storage">{text}</p>
 }

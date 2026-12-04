@@ -9,7 +9,8 @@ if (!root) throw new Error('Missing #root element')
 
 if (import.meta.env.MODE === 'e2e') await import('./testHooks')
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
-  void navigator.serviceWorker.register('/sw.js')
+  // Offline support is best effort; a reload during registration just retries next load.
+  void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
 
 createRoot(root).render(
   <StrictMode>

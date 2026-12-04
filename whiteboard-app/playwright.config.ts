@@ -1,12 +1,22 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Two Wrangler servers serve the same dist/ with the production _headers (CSP):
-// - HTTP for Chromium/Firefox: service workers (offline, P1-06) need a trusted origin, and a
-//   self-signed certificate is not one.
-// - HTTPS for WebKit: it applies `upgrade-insecure-requests` even on localhost, so plain HTTP
-//   breaks the page there. Offline is therefore covered on Chromium and Firefox only.
-const HTTP = 'http://localhost:8788'
-const HTTPS = 'https://localhost:8789'
+// Wrangler serves the built site with the production _headers (CSP) and the real auth functions.
+// - 8788: dist/ exactly as deployed — Chromium, Firefox, perf, and the exact-header checks.
+// - 8789: dist-webkit/, identical except its CSP omits `upgrade-insecure-requests`, which WebKit
+//   misapplies to http://localhost (scripts/webkit-dist.ts, DECISIONS 2026-12-04).
+const MAIN = 'http://localhost:8788'
+const WEBKIT = 'http://localhost:8789'
+
+// Test-only, non-secret values so the real auth functions can run (SEC-T08). Never real keys.
+const bindings = (origin: string) =>
+  [
+    'APP_ORIGIN=' + origin,
+    'GITHUB_APP_CLIENT_ID=e2e-client',
+    'GITHUB_APP_CLIENT_SECRET=e2e-not-a-secret',
+    'COOKIE_ENCRYPTION_KEY=' + Buffer.alloc(32, 1).toString('base64'),
+  ]
+    .map((b) => '--binding ' + b)
+    .join(' ')
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -20,14 +30,13 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   reporter: [['list'], ['html', { open: 'never' }]],
   use: { trace: 'retain-on-failure' },
-  // One browser at a time (Chromium → Firefox → WebKit → perf). On a single machine, parallel
-  // browsers starve each other: Wrangler's local HTTPS server stalls chunk downloads, Firefox
-  // contexts hang on close, and the perf budget needs a quiet CPU.
+  // One browser at a time (Chromium → Firefox → WebKit → perf): on one machine, parallel
+  // browsers starve each other (Firefox contexts hang on close; perf needs a quiet CPU).
   projects: [
     {
       name: 'chromium',
       testIgnore: /perf\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], baseURL: HTTP },
+      use: { ...devices['Desktop Chrome'], baseURL: MAIN },
     },
     {
       name: 'firefox',
@@ -35,36 +44,32 @@ export default defineConfig({
       // CDP-only (pen/touch emulation, CPU throttling); offline: Firefox's emulated offline
       // mode fails navigations before the service worker can answer (NS_ERROR_OFFLINE).
       testIgnore: /(tablet|perf|offline)\.spec\.ts/,
-      use: { ...devices['Desktop Firefox'], baseURL: HTTP },
+      use: { ...devices['Desktop Firefox'], baseURL: MAIN },
     },
     {
       name: 'webkit',
       dependencies: ['firefox'],
-      testIgnore: /(offline|tablet|perf)\.spec\.ts/,
-      use: {
-        ...devices['Desktop Safari'],
-        baseURL: HTTPS,
-        ignoreHTTPSErrors: true, // Wrangler's self-signed local certificate
-      },
+      // headers: this server's CSP differs by one directive (see above).
+      testIgnore: /(tablet|perf|headers)\.spec\.ts/,
+      use: { ...devices['Desktop Safari'], baseURL: WEBKIT },
     },
     {
       name: 'perf',
       dependencies: ['webkit'],
       testMatch: /perf\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], baseURL: HTTP },
+      use: { ...devices['Desktop Chrome'], baseURL: MAIN },
     },
   ],
   webServer: [
     {
-      command: 'npm run preview',
-      url: HTTP,
+      command: `npm run preview -- ${bindings(MAIN)}`,
+      url: MAIN,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
     {
-      command: 'npm run preview:https',
-      url: HTTPS,
-      ignoreHTTPSErrors: true,
+      command: `npm run preview:webkit -- ${bindings(WEBKIT)}`,
+      url: WEBKIT,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

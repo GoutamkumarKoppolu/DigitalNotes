@@ -2,6 +2,30 @@
 
 Newest first. Format: date · decision · why.
 
+## 2026-12-04 · Phase 2 (GitHub sync) implementation decisions
+**Auth**
+- **PKCE (S256) is used.** GitHub added PKCE support for GitHub Apps in July 2025 (github.blog changelog 2025-07-14).
+- Logout revokes the whole authorization (`DELETE /applications/{client_id}/grant`), so GitHub shows no active authorization afterwards (config doc §9.1 step 5). It does this rather than revoking only one token. The browser sends its in-memory access token in the logout body; without one, the function trades the refresh token for one first.
+- The browser keeps a non-secret "has connected" flag in IndexedDB, and calls `/api/auth/refresh` only when that flag is set. Someone who never connects therefore makes zero auth requests (EC-09). The access token itself stays in memory (SEC-06).
+- Shared server code lives in `server/auth.ts`; `functions/api/auth/*.ts` are thin route files. The middleware is `functions/api/_middleware.ts`, scoped to `/api/*`. A root middleware would also run on every static asset and stamp `Cache-Control: no-store` on them.
+
+**Sync engine**
+- No `GET /git/commits/{sha}`. It is not on the GH-16 allowlist, and `GET /git/trees/{commitSha}?recursive=1` already resolves a commit to its tree and returns the tree's own sha (used as `base_tree`).
+- Conflicts are pages whose files changed on GitHub since the last sync *and* differ from local. Pages added on another device and missing locally count as conflicts, so they are never silently deleted.
+- `preview.svg` thumbnails leave out images: images already live once in `assets/`, and embedding them would double repo size. Fonts are referenced by name (the CSP forbids the font subsetter).
+- A workspace opened from GitHub keeps the repo's folder name even if another local workspace uses the same slug, because its sync must write to that folder.
+- A public repo is acknowledged once per repo; the acknowledgement is stored locally (`publicAck:owner/repo`).
+
+**Testing the GitHub UI (deviation from 03-TEST-SCENARIOS §8.1 / config doc §9)**
+- The spec suggests running MSW inside the app under a build flag. Instead, Playwright routes the browser's `api.github.com` and `/api/auth/*` requests into the same MSW handlers and in-memory fake, which run in the test process (`tests/e2e/github.ts`, using MSW `getResponse`). This keeps the intent (never real GitHub; the mock cannot ship), with three gains:
+  - no mock code or service worker in any app build, and no clash with the offline service worker;
+  - two-device scenarios simply share one fake;
+  - the GH-16 allowlist audit runs on every request.
+- The real auth functions still run under Wrangler for SEC-T08 (headers) and SEC-T11 (CSRF checks), with test-only, non-secret bindings in `playwright.config.ts`. Their logic is unit-tested with mocked `fetch` (AUTH-01…08).
+- The E2E network guard now fails any test that reaches `api.github.com` or `/api/auth/*` without the GitHub fixture. Browsers log GitHub's expected 404/409/422 responses as console errors; those are exempt.
+
+**Dependabot** ignores TypeScript ≥ 6.1 until typescript-eslint supports it (see the TS 6.0 entry below).
+
 ## 2026-12-04 · Phase 1 implementation decisions
 **Data and format**
 - Assets store `bytes: Uint8Array`, not a `Blob` (spec §8 says Blob). Hashing, zipping and sync all need bytes, and it works in unit tests (fake-indexeddb).
@@ -26,15 +50,18 @@ Newest first. Format: date · decision · why.
 - ~120 original shapes ship in Phase 1, ahead of Phase 3, as Excalidraw library items in five categories: Flowchart (22), System design (50), UML (16), ER/database (9), Network (10). The user drags them from the canvas's own Library panel. User-added library items persist locally.
 
 **Tests**
-- E2E runs against two Wrangler servers serving the same `dist/` with the production headers. Chromium and Firefox use HTTP, because service workers need a trusted origin and Wrangler's certificate is self-signed. WebKit uses HTTPS, because it applies `upgrade-insecure-requests` even on localhost. As a result:
-  - offline (P1-06) is covered on Chromium only. WebKit cannot register a service worker over the self-signed HTTPS, and Firefox's emulated offline mode fails navigations before the service worker answers (`NS_ERROR_OFFLINE`);
-  - tablet pen/multi-touch (P3-03) and the perf budget (NF-01) are Chromium only, because they need DevTools-protocol emulation;
-  - the limits live in `playwright.config.ts` `testIgnore`, not `.skip`.
+- E2E runs against two local Wrangler servers (HTTP), each with the real auth functions:
+  - port 8788 serves `dist/` exactly as deployed. It is used by Chromium, Firefox and perf, and by the exact-header checks (SEC-T08).
+  - port 8789 serves `dist-webkit/` for WebKit (`scripts/webkit-dist.ts`). It is identical except that its CSP omits `upgrade-insecure-requests`. WebKit applies that directive even to `http://localhost`, which breaks the page, and Wrangler's local HTTPS server (tried first) stalled chunk downloads under load.
+  - Offline (P1-06) runs on Chromium and WebKit. Firefox's emulated offline mode fails navigations before the service worker answers (`NS_ERROR_OFFLINE`).
+  - Tablet pen/multi-touch (P3-03) and the perf budget (NF-01) are Chromium only, because they need DevTools-protocol emulation.
+  - Tests using the GitHub fake block service workers: Playwright cannot route requests from service-worker-controlled pages in WebKit/Firefox.
+  - All limits live in `playwright.config.ts` `testIgnore` or fixture options, never `.skip`.
 - NF-01's "no long task > 200 ms" is measured during panning, as the spec words it. A warm-up pan runs first. Zooming is included in the median-frame measurement.
 - The axe scan (NF-03) excludes the third-party Excalidraw canvas UI.
 - `@axe-core/playwright` is MPL-2.0, but dev-only and named by the spec, like `lightningcss`/`sharp`.
 - The console guard allows Chrome's "Permissions policy violation: unload" message, which comes from Excalidraw's own `unload` listener.
-- Playwright runs at most 4 workers, with a 15 s expect timeout: each test loads ~6 MB of Excalidraw into a fresh, cache-less browser. Projects run in order: Chromium + Firefox, then WebKit, then the perf budget alone. On a single machine, Wrangler's local HTTPS server stalls lazy-chunk downloads under heavy concurrent load, and perf needs a quiet CPU. Consequence: if Chromium or Firefox fails, WebKit and perf do not run until it is fixed.
+- Playwright runs at most 4 workers, with a 15 s expect timeout: each test loads ~6 MB of Excalidraw into a fresh, cache-less browser. Projects run one browser at a time (Chromium → Firefox → WebKit → perf). On one machine, parallel browsers starve each other: Firefox contexts hang on close, and perf needs a quiet CPU. Consequence: if Chromium or Firefox fails, WebKit and perf do not run until it is fixed.
 
 ## 2026-12-03 · GitHub is an optional add-on, never required (human decision — major)
 - **Decision:** Users can use the full whiteboard (workspaces, pages, drawing, notes, screenshots, import/export) without ever linking GitHub. GitHub is how they *save off-device* (backup, other devices, history) if they choose to.

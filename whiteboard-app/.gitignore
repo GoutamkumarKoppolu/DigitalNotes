@@ -12,3 +12,4 @@ coverage
 .DS_Store
 public/excalidraw-assets/fonts
 tests/fixtures/generated
+dist-webkit

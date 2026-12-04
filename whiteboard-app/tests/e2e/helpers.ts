@@ -24,7 +24,7 @@ export async function waitForCanvas(page: Page) {
     page
       .getByRole('tablist', { name: 'Open pages' })
       .getByRole('tab', { selected: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 30_000 }) // Excalidraw is a large download in a fresh, cache-less browser
   await page.waitForFunction(() => !!window.__wb?.getCanvasApi())
   await page.locator('.excalidraw canvas').first().waitFor()
   // Let font downloads finish so a following reload doesn't abort them (Firefox logs that).

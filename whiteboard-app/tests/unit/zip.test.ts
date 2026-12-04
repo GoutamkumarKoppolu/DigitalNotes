@@ -44,7 +44,7 @@ test('compression bombs and oversized zips are rejected', () => {
     ratio: 200,
   }
   expect(() => safeUnzip(bomb, limits)).toThrow(/too large/)
-})
+}, 30_000) // compresses 5 MB: slow on a busy machine
 
 test('garbage is reported as not a zip', () => {
   expect(() => safeUnzip(new Uint8Array([1, 2, 3, 4]))).toThrow(

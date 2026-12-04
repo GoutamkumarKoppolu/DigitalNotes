@@ -32,27 +32,40 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
   if (
     event.request.method !== 'GET' ||
+    url.protocol !== self.location.protocol || // e.g. blob: downloads report our origin too
     url.origin !== self.location.origin ||
     url.pathname.startsWith('/api/')
   )
     return
   if (event.request.mode === 'navigate') {
     // Network first so updates arrive; the cached shell when offline.
-    event.respondWith(fetch(event.request).catch(() => caches.match('/')))
+    event.respondWith(
+      fetch(event.request).catch(
+        async () => (await caches.match('/')) ?? Response.error(),
+      ),
+    )
     return
   }
   event.respondWith(
-    caches.match(event.request).then(
-      (hit) =>
-        hit ||
-        fetch(event.request).then((res) => {
-          // Fonts and other on-demand files are cached the first time they are used.
-          if (res.ok) {
-            const copy = res.clone()
-            caches.open(RUNTIME).then((c) => c.put(event.request, copy))
-          }
-          return res
-        }),
-    ),
+    (async () => {
+      // A reload can abort any of this mid-way; answer with a plain network error rather than
+      // leaving a rejected promise behind.
+      try {
+        const hit = await caches.match(event.request)
+        if (hit) return hit
+        const res = await fetch(event.request)
+        // Fonts and other on-demand files are cached the first time they are used.
+        if (res.ok) {
+          const copy = res.clone()
+          caches
+            .open(RUNTIME)
+            .then((c) => c.put(event.request, copy))
+            .catch(() => undefined)
+        }
+        return res
+      } catch {
+        return Response.error()
+      }
+    })(),
   )
 })

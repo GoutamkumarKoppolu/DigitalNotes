@@ -17,8 +17,8 @@
     "audit": "npm audit --audit-level=high",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check:dist && npm run build:e2e && npm run test:e2e",
     "build:e2e": "tsc -b && vite build --mode e2e",
-    "preview:https": "wrangler pages dev dist --port 8789 --local-protocol https --persist-to .wrangler/state-https --compatibility-date=2026-11-29",
-    "check:dist": "node scripts/check-bundle.ts && node scripts/scan-dist.ts"
+    "check:dist": "node scripts/check-bundle.ts && node scripts/scan-dist.ts",
+    "preview:webkit": "node scripts/webkit-dist.ts && wrangler pages dev dist-webkit --port 8789 --persist-to .wrangler/state-webkit --compatibility-date=2026-11-29"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",

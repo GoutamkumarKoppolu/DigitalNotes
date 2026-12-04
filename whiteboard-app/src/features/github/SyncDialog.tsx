@@ -549,6 +549,7 @@ function Body(p: BodyProps) {
           </p>
         )}
         <div className="modal-actions">
+          <button onClick={p.onChangeRepo}>Use a different repo</button>
           <button onClick={p.onDisconnect}>Disconnect GitHub</button>
           <button className="primary" onClick={p.onClose} autoFocus>
             Done

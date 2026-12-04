@@ -84,6 +84,20 @@ export default async function globalSetup() {
     `${GEN}/diagram.png`,
     Buffer.from(await draw('image/png', 'Client → Server', 480, 240), 'base64'),
   )
+  // GH-12: random noise barely compresses, so it stays over 5 MB as WebP.
+  const noise = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 3200 // ~0.84 bytes/pixel as WebP: ~6.4 MB, over the 5 MB warning
+    c.height = 2400
+    const g = c.getContext('2d')
+    if (!g) throw new Error('no 2d context')
+    const img = g.createImageData(c.width, c.height)
+    for (let i = 0; i < img.data.length; i++)
+      img.data[i] = i % 4 === 3 ? 255 : (Math.random() * 256) | 0
+    g.putImageData(img, 0, 0)
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  writeFileSync(`${GEN}/noise-big.png`, Buffer.from(noise, 'base64'))
   await browser.close()
   makeMaliciousImports()
 }
