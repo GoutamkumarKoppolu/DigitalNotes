@@ -1,0 +1,8 @@
+dist
+coverage
+playwright-report
+test-results
+.wrangler
+package-lock.json
+# specs are authored documents; keep them byte-for-byte
+docs

@@ -1,0 +1,51 @@
+import { test as base, expect } from '@playwright/test'
+import { isAllowedUrl } from './network'
+
+type Guards = {
+  /** Console errors matching one of these are expected by the test (e.g. a deliberate CSP block). */
+  allowConsoleErrors: RegExp[]
+  guards: undefined
+}
+
+// Every E2E test gets the network audit, dialog guard and console guard (03-TEST-SCENARIOS §8.5).
+export const test = base.extend<Guards>({
+  allowConsoleErrors: [[], { option: true }],
+  guards: [
+    async ({ context, page, baseURL, allowConsoleErrors }, use) => {
+      if (!baseURL)
+        throw new Error('baseURL must be set in playwright.config.ts')
+      const ownOrigin = new URL(baseURL).origin
+      const blockedRequests: string[] = []
+      const dialogs: string[] = []
+      const consoleErrors: string[] = []
+
+      await context.route('**/*', (route) => {
+        const url = route.request().url()
+        if (isAllowedUrl(url, ownOrigin)) return route.continue()
+        blockedRequests.push(url)
+        return route.abort('blockedbyclient')
+      })
+      page.on('dialog', (d) => {
+        dialogs.push(`${d.type()}: ${d.message()}`)
+        void d.dismiss()
+      })
+      page.on('console', (m) => {
+        if (
+          m.type() === 'error' &&
+          !allowConsoleErrors.some((r) => r.test(m.text()))
+        )
+          consoleErrors.push(m.text())
+      })
+      page.on('pageerror', (e) => consoleErrors.push(e.message))
+
+      await use(undefined)
+
+      expect(blockedRequests, 'requests to non-allowed hosts').toEqual([])
+      expect(dialogs, 'unexpected dialogs').toEqual([])
+      expect(consoleErrors, 'console errors').toEqual([])
+    },
+    { auto: true },
+  ],
+})
+
+export { expect }
