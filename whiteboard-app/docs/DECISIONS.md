@@ -1,0 +1,33 @@
+# Decisions not in the spec
+
+Newest first. Format: date · decision · why.
+
+## 2026-12-03 · GitHub is an optional add-on, never required (human decision — major)
+- **Decision:** Users can use the full whiteboard (workspaces, pages, drawing, notes, screenshots, import/export) without ever linking GitHub. GitHub is how they *save off-device* (backup, other devices, history) if they choose to.
+- **Spec changes (v1.1):** §1.2 vision bullet; new §3 principle 8; §5.7 marked opt-in; §13.1 welcome/top-bar wording; §19 decision row; Phase 1 DoD adds **EC-09**. `03-TEST-SCENARIOS.md`: new **EC-09** ("Never connect GitHub"), added to the Phase 1 gate.
+- **Interpretation (flag if wrong):** local autosave to the browser (F-PR-05) stays on, so work survives reloads without GitHub. "Save" here means saving *beyond this browser*. Unconnected users see one calm, dismissible hint per workspace that browser data can be cleared, offering **Export** and **Save to GitHub** equally. There's no nagging, and nothing about GitHub runs or calls out until they click it.
+- **Code impact:** GitHub code (auth client, sync, MSW wiring) must be lazy-loaded behind the button. With no connection, the app makes zero requests to `/api/auth/*` or `api.github.com`; EC-09 asserts this from the network log.
+
+## 2026-12-03 · Dependency security and licences
+- `npm audit` reported 3 high (GHSA-37g9-w4hg-h9qr, `ws` < 8.22.3 via wrangler → miniflare, which pins `ws@8.21.0`). npm's own fix downgrades wrangler to 3.107 (old). Instead, `package.json` `overrides` pins `ws` to `8.23.1` (same major, patched). Result: **0 vulnerabilities**. Remove the override once miniflare updates.
+- Licence scan of the whole lockfile: every **direct** dependency is MIT/Apache-2.0/BSD/ISC. Three **transitive dev-only** packages have other licences, and none of them ship in `dist/`: `lightningcss` (MPL-2.0, via Vite), `sharp` binaries (LGPL-3.0, via Wrangler/miniflare), `@csstools/*` (MIT-0, via jsdom). Accepted, because they are build and test tools only. If any of them ever enters the browser bundle, that is a stop-and-ask.
+
+## 2026-12-03 · Expanded shape and system-design library (human request)
+- **Decision:** The human asked for "as many shapes as possible and as many system design components as possible" (load balancers, databases, everything). This widens **F-DG-02** (flowchart set) beyond the six listed shapes, and widens **F-DG-05** (system design) plus **F-DG-06** (UML / ER / network). F-DG-06 moves from **C** to **S**.
+- **Scheduling:** The library is built right after the Phase 1 canvas exists, because it needs Excalidraw. The expanded flowchart set ships in Phase 1. The system-design, UML, ER and network catalogue comes in Phase 3, and may start earlier if the human asks.
+- **Limit kept:** Official AWS/GCP/Azure icon sets stay out until their licences are checked (open decision **D3**). Components are drawn as original, generic Excalidraw shapes.
+
+## 2026-12-03 · TypeScript pinned to 6.0.x, not 7.x
+- The Vite template now ships TypeScript 7, but `typescript-eslint` 8.74 supports `typescript >=4.8.4 <6.1.0`. The spec requires ESLint, so TS is pinned to `6.0.3`. Revisit when typescript-eslint supports TS 7.
+
+## 2026-12-03 · App lives in `DigitalNotes/whiteboard-app/`
+- The git repository root is `DigitalNotes/`, and the specs were in `whiteboard-app/`. The app is scaffolded there, and the specs are moved to `whiteboard-app/docs/` (spec §0.3). CI and Dependabot live at the repo root, under `.github/`, and point at `whiteboard-app/`. If the app gets its own repo later, move `.github/` and drop `working-directory`.
+
+## 2026-12-03 · ESLint, not oxlint
+- The current Vite template defaults to oxlint. The spec (§6) says ESLint + Prettier, so ESLint is used.
+
+## 2026-12-03 · `typecheck` = `tsc -b`
+- The tsconfigs already set `noEmit: true`, so `tsc -b --noEmit` (the spec's suggested script) would be redundant.
+
+## 2026-12-03 · E2E preview served over HTTPS
+- WebKit applies the CSP's `upgrade-insecure-requests` even on `http://localhost`, so it rewrote the app's own script URLs to `https://`, which broke the page. Rather than weaken the production CSP, `npm run preview` runs `wrangler pages dev --local-protocol https`, and Playwright uses `https://localhost:8788` with `ignoreHTTPSErrors` (Wrangler's self-signed certificate). Tests now run under the same scheme as production.

@@ -1,0 +1,33 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: whiteboard-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: whiteboard-app/.nvmrc
+          cache: npm
+          cache-dependency-path: whiteboard-app/package-lock.json
+      - run: npm ci
+      - run: npm run audit
+      - run: npx playwright install --with-deps
+      - run: npm run verify
+        env:
+          VITE_E2E_MOCK_GITHUB: "true"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: whiteboard-app/playwright-report
+          retention-days: 7
