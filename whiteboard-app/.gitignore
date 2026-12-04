@@ -3,9 +3,13 @@ dist
 .dev.vars
 .env*
 !.env.example
+!.env.e2e
 test-results
 playwright-report
 coverage
 .wrangler
 *.log
 .DS_Store
+public/excalidraw-assets/fonts
+tests/fixtures/generated
+dist-webkit

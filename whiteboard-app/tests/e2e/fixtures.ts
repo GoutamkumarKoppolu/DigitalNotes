@@ -18,11 +18,27 @@ export const test = base.extend<Guards>({
       const blockedRequests: string[] = []
       const dialogs: string[] = []
       const consoleErrors: string[] = []
+      // Chrome reports Excalidraw's `unload` listener as a policy violation; harmless, not ours.
+      const allowed = [
+        ...allowConsoleErrors,
+        /Permissions policy violation: unload/,
+      ]
 
       await context.route('**/*', (route) => {
         const url = route.request().url()
-        if (isAllowedUrl(url, ownOrigin)) return route.continue()
-        blockedRequests.push(url)
+        // Automated tests never reach real GitHub or our auth functions; specs that need them
+        // use the `github` fixture (tests/e2e/github.ts), whose routes take precedence.
+        const unmocked =
+          url.startsWith('https://api.github.com/') ||
+          new URL(url).pathname.startsWith('/api/auth/')
+        if (!unmocked && isAllowedUrl(url, ownOrigin)) return route.continue()
+        // A user opening a github.com link in a new tab is a navigation, not an app request.
+        if (
+          route.request().isNavigationRequest() &&
+          new URL(url).origin === 'https://github.com'
+        )
+          return route.abort('aborted')
+        blockedRequests.push(unmocked ? `unmocked: ${url}` : url)
         return route.abort('blockedbyclient')
       })
       page.on('dialog', (d) => {
@@ -30,9 +46,15 @@ export const test = base.extend<Guards>({
         void d.dismiss()
       })
       page.on('console', (m) => {
+        // GitHub answers some normal questions with 404/409/422 (e.g. an empty repo); browsers
+        // log those as errors. They are expected API outcomes, not app failures.
+        const githubStatus =
+          m.text().startsWith('Failed to load resource') &&
+          m.location().url.startsWith('https://api.github.com/')
         if (
           m.type() === 'error' &&
-          !allowConsoleErrors.some((r) => r.test(m.text()))
+          !githubStatus &&
+          !allowed.some((r) => r.test(m.text()))
         )
           consoleErrors.push(m.text())
       })

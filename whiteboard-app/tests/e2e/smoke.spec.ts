@@ -1,19 +1,9 @@
 import { expect, test } from './fixtures'
 
-const EXPECTED_HEADERS: Record<string, string> = {
-  'content-security-policy':
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.github.com; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests",
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'no-referrer',
-  'x-frame-options': 'DENY',
-}
-
-test('empty app loads with the security headers', async ({ page }) => {
-  const response = await page.goto('/')
+// Exact security headers are asserted in headers.spec.ts.
+test('the app loads', async ({ page }) => {
+  await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Whiteboard' })).toBeVisible()
-  const headers = response?.headers() ?? {}
-  for (const [name, value] of Object.entries(EXPECTED_HEADERS))
-    expect(headers[name]).toBe(value)
 })
 
 test.describe('CSP blocks foreign hosts', () => {

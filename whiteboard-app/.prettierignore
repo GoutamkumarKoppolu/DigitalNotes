@@ -6,3 +6,4 @@ test-results
 package-lock.json
 # specs are authored documents; keep them byte-for-byte
 docs
+dist-webkit
