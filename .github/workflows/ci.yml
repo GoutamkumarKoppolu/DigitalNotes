@@ -24,7 +24,8 @@ jobs:
       - run: npx playwright install --with-deps
       - run: npm run verify
         env:
-          VITE_E2E_MOCK_GITHUB: "true"
+          # SEC-T04: check:dist fails if this sentinel ever reaches dist/.
+          GITHUB_APP_CLIENT_SECRET: TEST_SECRET_DO_NOT_SHIP
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

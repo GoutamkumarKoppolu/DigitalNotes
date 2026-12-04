@@ -1,0 +1,171 @@
+import {
+  CaptureUpdateAction,
+  Excalidraw,
+  hashElementsVersion,
+  MainMenu,
+  restoreElements,
+} from '@excalidraw/excalidraw'
+import '@excalidraw/excalidraw/index.css'
+import type {
+  ExcalidrawImperativeAPI,
+  LibraryItems,
+} from '@excalidraw/excalidraw/types'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useApp } from '../../app/store'
+import { db } from '../../storage/db'
+import { savePage } from '../../storage/repo'
+import { assetToFile, setCanvasApi, toCanvasData } from './api'
+import { BUILTIN_PREFIX, builtinLibrary } from './shapes'
+
+const SAVE_DEBOUNCE_MS = 400 // ≤ 1 s (F-PR-05)
+
+/** Changes only when content changes, not on zoom/scroll (spec §8). */
+const signature = (api: ExcalidrawImperativeAPI) => {
+  const s = api.getAppState()
+  return `${hashElementsVersion(api.getSceneElementsIncludingDeleted())}|${s.viewBackgroundColor}|${s.gridModeEnabled}`
+}
+
+interface Props {
+  pageId: string
+  title: string
+  readOnly: boolean
+  onFiles: (files: File[]) => void
+}
+
+export default function Canvas({ pageId, title, readOnly, onFiles }: Props) {
+  const theme = useApp((s) => s.theme)
+  const setSaveState = useApp((s) => s.setSaveState)
+  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
+  const savedSig = useRef<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current)
+    if (!api || savedSig.current === null || readOnly) return
+    const sig = signature(api)
+    if (sig === savedSig.current) return
+    savedSig.current = sig
+    setSaveState('saving')
+    await savePage(pageId, { canvas: toCanvasData(api) })
+    setSaveState('saved')
+  }, [api, pageId, readOnly, setSaveState])
+
+  // Load the page into the scene once the canvas is ready.
+  useEffect(() => {
+    if (!api) return
+    let cancelled = false
+    setCanvasApi(api)
+    void (async () => {
+      const page = await db.pages.get(pageId)
+      if (!page || cancelled) return
+      const assets = await db.assets.bulkGet(Object.keys(page.canvas.files))
+      api.addFiles(assets.flatMap((a) => (a ? [assetToFile(a)] : [])))
+      const { viewBackgroundColor, gridSize } = page.canvas.appState
+      api.updateScene({
+        // library boundary: our validated elements are Excalidraw elements
+        elements: restoreElements(page.canvas.elements as never, null),
+        appState: {
+          viewBackgroundColor: viewBackgroundColor ?? '#ffffff',
+          gridModeEnabled: gridSize != null,
+          gridSize: gridSize ?? api.getAppState().gridSize,
+        },
+        captureUpdate: CaptureUpdateAction.NEVER,
+      })
+      api.history.clear()
+      if (page.canvas.elements.length)
+        api.scrollToContent(undefined, {
+          fitToViewport: true,
+          viewportZoomFactor: 0.9,
+        })
+      savedSig.current = signature(api)
+      const saved =
+        ((await db.settings.get('library'))?.value as
+          LibraryItems | undefined) ?? []
+      if (!cancelled)
+        await api.updateLibrary({
+          libraryItems: [...builtinLibrary(), ...saved],
+          merge: false,
+        })
+    })()
+    return () => {
+      cancelled = true
+      setCanvasApi(null)
+    }
+  }, [api, pageId])
+
+  // Save on the way out (page switch, tab close).
+  useEffect(() => {
+    // Firefox may refuse IndexedDB writes during unload; the debounced save has already run.
+    const onHide = () => void flush().catch(() => undefined)
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      void flush()
+    }
+  }, [flush])
+
+  // Pasted images go through our pipeline, never Excalidraw's (keeps EXIF out of memory and exports).
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files ?? [])]
+      if (!files.length) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (!readOnly) onFiles(files)
+    }
+    window.addEventListener('paste', onPaste, true)
+    return () => window.removeEventListener('paste', onPaste, true)
+  }, [onFiles, readOnly])
+
+  return (
+    <div
+      className="canvas"
+      onDragOverCapture={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+      }}
+      onDropCapture={(e) => {
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (!readOnly) onFiles([...e.dataTransfer.files])
+      }}
+    >
+      <Excalidraw
+        excalidrawAPI={setApi}
+        theme={theme}
+        name={title}
+        viewModeEnabled={readOnly}
+        aiEnabled={false}
+        validateEmbeddable={() => false}
+        onChange={() => {
+          if (savedSig.current === null || readOnly) return
+          clearTimeout(timer.current)
+          timer.current = setTimeout(() => void flush(), SAVE_DEBOUNCE_MS)
+        }}
+        onLibraryChange={(items) =>
+          db.settings.put({
+            key: 'library',
+            value: items.filter((i) => !i.id.startsWith(BUILTIN_PREFIX)),
+          })
+        }
+        UIOptions={{
+          canvasActions: {
+            loadScene: false,
+            saveToActiveFile: false,
+            export: false,
+            toggleTheme: false,
+            saveAsImage: true,
+          },
+          tools: { image: false },
+        }}
+      >
+        <MainMenu>
+          <MainMenu.DefaultItems.SaveAsImage />
+          <MainMenu.DefaultItems.ChangeCanvasBackground />
+          <MainMenu.DefaultItems.ClearCanvas />
+          <MainMenu.DefaultItems.Help />
+        </MainMenu>
+      </Excalidraw>
+    </div>
+  )
+}

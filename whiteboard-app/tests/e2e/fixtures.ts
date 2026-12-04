@@ -18,6 +18,15 @@ export const test = base.extend<Guards>({
       const blockedRequests: string[] = []
       const dialogs: string[] = []
       const consoleErrors: string[] = []
+      // Over Wrangler's self-signed HTTPS (WebKit project) the service worker cannot register.
+      // Chrome reports Excalidraw's `unload` listener as a policy violation; harmless, not ours.
+      const allowed = [
+        ...allowConsoleErrors,
+        /Permissions policy violation: unload/,
+        ...(ownOrigin.startsWith('https:')
+          ? [/ServiceWorker|certificate/i]
+          : []),
+      ]
 
       await context.route('**/*', (route) => {
         const url = route.request().url()
@@ -30,10 +39,7 @@ export const test = base.extend<Guards>({
         void d.dismiss()
       })
       page.on('console', (m) => {
-        if (
-          m.type() === 'error' &&
-          !allowConsoleErrors.some((r) => r.test(m.text()))
-        )
+        if (m.type() === 'error' && !allowed.some((r) => r.test(m.text())))
           consoleErrors.push(m.text())
       })
       page.on('pageerror', (e) => consoleErrors.push(e.message))

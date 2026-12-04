@@ -11,6 +11,8 @@ export default tseslint.config(
       'playwright-report',
       'test-results',
       '.wrangler',
+      'sw', // service-worker template with build-time placeholders
+      'public',
     ],
   },
   js.configs.recommended,
