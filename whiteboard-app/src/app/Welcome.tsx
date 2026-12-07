@@ -43,15 +43,16 @@ export function Welcome() {
           void createWorkspace(name)
         }}
       >
-        <label htmlFor="workspace-name">Name your workspace</label>
+        <label htmlFor="workspace-name">
+          Name your workspace <span className="optional">(optional)</span>
+        </label>
         <div className="row">
           <input
             id="workspace-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Placement Prep"
+            placeholder="Untitled workspace"
             maxLength={200}
-            required
             autoFocus
           />
           <button type="submit" className="primary">
