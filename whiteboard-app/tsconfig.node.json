@@ -23,6 +23,7 @@
     "playwright.config.ts",
     "tests",
     "functions",
-    "scripts"
+    "scripts",
+    "server"
   ]
 }

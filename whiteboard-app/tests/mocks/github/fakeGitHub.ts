@@ -1,12 +1,19 @@
 import { http, HttpResponse, type HttpHandler } from 'msw'
+import { gitBlobSha } from '../../../src/lib/gitBlob'
 
 // In-memory fake of the GitHub REST endpoints in the GH-16 allowlist (03-TEST-SCENARIOS §8.1).
 // shortcut: trees are stored flat (path -> blob sha) and tree shas are not real git tree hashes;
-// upgrade if a test needs non-recursive tree listings or `truncated: true` walking (huge-tree fixture).
+// sub-trees are addressed as "<treeSha>~dir~subdir" for non-recursive listings. Fine for the app,
+// which treats tree shas as opaque.
 
 const API = 'https://api.github.com'
 
-type Commit = { tree: string; parents: string[]; message: string }
+type Commit = {
+  tree: string
+  parents: string[]
+  message: string
+  date?: string
+}
 type Tree = Record<string, string> // path -> blob sha
 export type FakeRepo = {
   owner: string
@@ -17,6 +24,7 @@ export type FakeRepo = {
   commits: Record<string, Commit>
   trees: Record<string, Tree>
   blobs: Record<string, Uint8Array>
+  truncateTrees: boolean // huge-tree fixture: recursive listings come back truncated
 }
 export type RecordedRequest = { method: string; path: string; body: unknown }
 type Fault = {
@@ -37,14 +45,7 @@ const toB64 = (bytes: Uint8Array) =>
 const fromB64 = (s: string) =>
   Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0))
 
-/** Git blob id: sha1("blob <len>\0" + bytes), as computed by git and by spec §10.5 step 6. */
-export async function gitBlobSha(bytes: Uint8Array): Promise<string> {
-  const header = enc.encode(`blob ${bytes.length}\0`)
-  const all = new Uint8Array(header.length + bytes.length)
-  all.set(header)
-  all.set(bytes, header.length)
-  return sha1(all)
-}
+export { gitBlobSha }
 
 export function createFakeGitHub() {
   const repos: Record<string, FakeRepo> = {}
@@ -72,7 +73,10 @@ export function createFakeGitHub() {
     repo.trees[sha] = sorted
     return sha
   }
-  async function putCommit(repo: FakeRepo, commit: Commit) {
+  let clock = Date.parse('2026-01-01T00:00:00Z')
+  async function putCommit(repo: FakeRepo, input: Commit) {
+    clock += 60_000 // distinct, increasing commit times
+    const commit = { ...input, date: new Date(clock).toISOString() }
     const sha = await sha1(enc.encode(`commit ${JSON.stringify(commit)}`))
     repo.commits[sha] = commit
     return sha
@@ -85,6 +89,7 @@ export function createFakeGitHub() {
       private?: boolean
       defaultBranch?: string
       files?: Record<string, string | Uint8Array>
+      truncateTrees?: boolean
     } = {},
   ) {
     const [owner, name] = fullName.split('/')
@@ -97,6 +102,7 @@ export function createFakeGitHub() {
       commits: {},
       trees: {},
       blobs: {},
+      truncateTrees: opts.truncateTrees ?? false,
     }
     repos[fullName] = repo
     if (opts.files) {
@@ -158,6 +164,31 @@ export function createFakeGitHub() {
         total_count: inst.repos.length,
         repositories: inst.repos.map((n) => repoJson(repos[n])),
       })
+    }),
+    // History (F-GH-12): commits on a branch whose blob at `path` differs from its parent's.
+    http.get(`${API}/repos/:o/:r/commits`, ({ params, request }) => {
+      const repo = repoOf(params.o, params.r)
+      if (!repo) return notFound()
+      const url = new URL(request.url)
+      const path = url.searchParams.get('path') ?? ''
+      let sha: string | undefined =
+        repo.refs[url.searchParams.get('sha') ?? repo.defaultBranch]
+      const out: unknown[] = []
+      while (sha) {
+        const c: Commit = repo.commits[sha]
+        const parent = c.parents[0]
+        const here = repo.trees[c.tree][path]
+        const before = parent
+          ? repo.trees[repo.commits[parent].tree][path]
+          : undefined
+        if (here !== before)
+          out.push({
+            sha,
+            commit: { message: c.message, author: { date: c.date ?? null } },
+          })
+        sha = parent
+      }
+      return HttpResponse.json(out)
     }),
     http.get(`${API}/repos/:o/:r`, ({ params }) => {
       const repo = repoOf(params.o, params.r)
@@ -241,20 +272,62 @@ export function createFakeGitHub() {
           })
         : notFound()
     }),
-    http.get(`${API}/repos/:o/:r/git/trees/:sha`, ({ params }) => {
+    http.get(`${API}/repos/:o/:r/git/trees/:sha`, ({ params, request }) => {
       const repo = repoOf(params.o, params.r)
       if (!repo) return notFound()
       const sha = String(params.sha)
-      const tree = repo.trees[sha] ?? repo.trees[repo.commits[sha]?.tree]
-      if (!tree) return notFound()
-      const tree_ = Object.entries(tree).map(([path, s]) => ({
-        path,
-        mode: '100644',
-        type: 'blob',
-        sha: s,
-        size: repo.blobs[s].length,
-      }))
-      return HttpResponse.json({ sha, tree: tree_, truncated: false })
+      const [given, ...dirParts] = sha.split('~')
+      const dir = dirParts.join('/')
+      // Like GitHub, a commit sha resolves to that commit's tree.
+      const rootSha = repo.trees[given] ? given : repo.commits[given]?.tree
+      const tree = rootSha ? repo.trees[rootSha] : undefined
+      if (!rootSha || !tree) return notFound()
+      const recursive =
+        new URL(request.url).searchParams.get('recursive') === '1'
+      if (recursive && !dir) {
+        if (repo.truncateTrees)
+          return HttpResponse.json({ sha: rootSha, tree: [], truncated: true })
+        const all = Object.entries(tree).map(([path, s]) => ({
+          path,
+          mode: '100644',
+          type: 'blob',
+          sha: s,
+          size: repo.blobs[s].length,
+        }))
+        return HttpResponse.json({ sha: rootSha, tree: all, truncated: false })
+      }
+      // One level: files directly in `dir`, plus its sub-directories as trees.
+      const prefix = dir ? `${dir}/` : ''
+      const level = new Map<
+        string,
+        { path: string; type: string; sha: string; mode: string; size?: number }
+      >()
+      for (const [path, s] of Object.entries(tree)) {
+        if (!path.startsWith(prefix)) continue
+        const [first, ...rest] = path.slice(prefix.length).split('/')
+        level.set(
+          first,
+          rest.length
+            ? {
+                path: first,
+                type: 'tree',
+                sha: [rootSha, ...`${prefix}${first}`.split('/')].join('~'),
+                mode: '040000',
+              }
+            : {
+                path: first,
+                type: 'blob',
+                sha: s,
+                mode: '100644',
+                size: repo.blobs[s].length,
+              },
+        )
+      }
+      return HttpResponse.json({
+        sha: dir ? sha : rootSha,
+        tree: [...level.values()],
+        truncated: false,
+      })
     }),
     http.get(`${API}/repos/:o/:r/git/blobs/:sha`, ({ params }) => {
       const bytes = repoOf(params.o, params.r)?.blobs[String(params.sha)]

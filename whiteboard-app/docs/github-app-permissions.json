@@ -1,0 +1,15 @@
+{
+  "_comment": "SEC-01 / SEC-T01: the exact GitHub App settings (config doc §4). Reviewed at every release; compare with the app's settings page on GitHub.",
+  "default_permissions": {
+    "contents": "write",
+    "metadata": "read"
+  },
+  "organization_permissions": {},
+  "account_permissions": {},
+  "default_events": [],
+  "hook_attributes": { "active": false },
+  "request_oauth_on_install": true,
+  "expire_user_authorization_tokens": true,
+  "device_flow_enabled": false,
+  "private_key": "none — do not generate one; the app only uses user tokens"
+}

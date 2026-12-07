@@ -4,6 +4,10 @@ updates:
     directory: /whiteboard-app
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore:
+      # typescript-eslint supports TypeScript < 6.1 (DECISIONS 2026-12-03); revisit when it supports 7.
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

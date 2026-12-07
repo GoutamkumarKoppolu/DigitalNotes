@@ -2,6 +2,106 @@
 
 Newest first. Format: date · decision · why.
 
+## 2026-12-04 · Phase 5 (hardening) implementation decisions
+- **Secret warning (SEC-18)** checks notes and live canvas text against a short list of well-known token shapes: AWS key ids, GitHub tokens and fine-grained PATs, `sk-` API keys, Slack, Google API keys, and PEM private keys. It is a warning in the sync preview, listing the pages; the user can cancel or push. It is deliberately not a full secret scanner.
+- **Storage full (NF-05):** a failed save no longer throws. The save indicator shows "Not saved", the scene and notes stay in memory, and the next change retries. A banner offers "Download this page" (an `.excalidraw` from the in-memory scene, so nothing unsaved is lost), "Export workspace (.zip)" and "Save to GitHub". The last two read stored data, and the banner says so.
+- **Privacy page** is a dialog with the spec §12 text, opened from the welcome screen, More → Privacy and the palette. Its source link comes from `VITE_SOURCE_URL` (default: this GitHub repo).
+- **SEC-T01 / SEC-T16:** `docs/github-app-permissions.json` records the GitHub App settings. `npm run check:ci` (part of `verify`) fails when a workflow `uses:` line is not pinned to a 40-hex SHA, or when the manifest asks for more than Contents RW + Metadata R.
+- **No-server PAT mode (F-GH-14)** is open decision D5, so it is not built.
+- **User README and CONTRIBUTING** are at the repo root, where GitHub shows them.
+- **Security review fixes (spec §11):**
+  - **Public-repo check (SEC-14)** now runs in the sync plan, not only when a repo is picked. It reads `GET /repos/{o}/{r}` fresh each time.
+  - **Revoke failures (SEC-15):** logout returns `502 {error: "revoke_failed"}` (cookie still cleared) when GitHub doesn't confirm the revoke. A 404 counts as revoked, because the grant is already gone.
+  - **Tree reads (SEC-03, SEC-08):** `readTree` always walks level by level (never `?recursive=1`), entering only `.whiteboard/` and `workspaces/`. It refuses before downloading when a file or the total exceeds `ZIP_LIMITS`.
+  - **Token refresh:** concurrent `getToken` calls share one refresh.
+  - **Markdown images:** an image in Markdown notes renders as `[image: alt] (url)` text unless it is `data:` or `blob:`.
+  - **Mock builds:** the mock-build guard now fails on any Cloudflare Pages build (`CF_PAGES`), stricter than config doc §9's main-only rule, because preview deploys are public too.
+- **Storage-full banner** follows a sticky `saveFailed` flag in the store. A failed save sets it, and only a successful save clears it. Retries pass through "saving", and a banner tied to the live save state disappeared under the user's click.
+- **Slides jump, not glide:** presentation fits each slide without animation. An easing scroll still running when Esc was pressed overwrote the restored view (flaky P2-08 under load).
+- **Slides refit on resize:** presentation refits whenever Excalidraw's canvas size changes (it can pick up a new size after the window's `resize` event). Entering full screen resizes the canvas after the first fit (CI, Linux WebKit).
+- **Esc restores the centre and zoom**, not the raw scroll position, and restores again if the canvas resizes within 1.5 s. Leaving full screen and showing the sidebar change the canvas size after Esc, so a raw scroll position landed somewhere else.
+- **Presentation and full screen:** a presentation also ends on `fullscreenchange` to non-full-screen, because browsers consume Esc to leave full screen without passing the key to the page.
+
+## 2026-12-04 · Phase 4 (history and presentation) implementation decisions
+- **Page links (F-WS-05)** are stored on the element as the app-relative URL `/?page=<uuid>`. Excalidraw treats it as a local link, and our `onLinkOpen` opens the page in place. Saving records them in `page.json` `links`. Imports keep links only if they are http(s) or this exact page-link form. Backlinks are shown above the notes. As in Excalidraw generally, the link icon works on unselected shapes.
+- **Laser pointer (F-CV-09)** is Excalidraw's own (K, or the palette). Its strokes are not scene elements, so they are never saved (tested).
+- **Presentation (F-PR-01)**: frames sorted by name with numeric collation; zen and view mode; sidebar, toolbar and notes hidden; full screen requested where allowed. Each slide is refitted once the layout settles. Esc restores the exact previous scroll and zoom.
+- **History (F-GH-12)** uses the allowlisted `GET /repos/{o}/{r}/commits?path=workspaces/...` and reads a page at a commit via its tree and blobs. Previews and comparisons render as SVG inside `<img>`, so nothing from a remote file can run. Restore is local only; the next sync shows it as a change (P3-09).
+- **Visual diff (F-GH-13)** compares element by element, ignoring bookkeeping fields (version, nonce, seed, index, updated). It treats `null`, a missing field and `[]` as equal, because Excalidraw writes them interchangeably. Only-position changes count as moved; anything else counts as edited.
+- **Testing:** locally, Playwright-Firefox runs the NF-04 smoke set plus security and privacy specs. CI (Linux) runs the full suite on Firefox. On Windows, Firefox contexts hang under the full suite (DECISIONS: E2E). WebKit runs offline tests too, now that it is served over HTTP. Local workers went 4 → 3.
+
+## 2026-12-04 · Phase 3 (productivity) implementation decisions
+- **Mermaid (F-DG-03)** uses Excalidraw's built-in Mermaid → diagram dialog (its `ttd` dialog in Mermaid-only mode); no extra dependency. Excalidraw renders the preview once Mermaid has loaded; "Insert" before that inserts nothing (its behaviour).
+- **Auto-layout (F-DG-04)** uses `@dagrejs/dagre` (MIT), because `elkjs` is EPL-2.0/GPL. Groups move as one, labels follow their containers, and connectors keep their bindings and are re-routed straight. Changes are applied with Excalidraw's `newElementWith`, so versions bump: a plain object copy is invisible to Excalidraw's undo history and to our autosave (found by P2-05).
+- **Crop (F-MD-04)** is Excalidraw 0.18's native image crop (double-click an image). **Annotations (F-MD-05)** are a new "Annotations" shape category: numbered callouts 1–9, a highlight box, a pointer arrow.
+- **Redaction (F-MD-06)** paints over the region in the stored image, re-encodes it as a new asset, points the element at it, removes the old image's OCR text (it may contain what was hidden), saves, and deletes the original asset. Undo history is cleared at that moment, which is stricter than spec P1-09 ("undo allowed only before save"): with ~0.4 s autosave there is no useful window, and undo would otherwise point at deleted pixels. The UI says it is permanent.
+- **OCR (F-MD-07)** uses `tesseract.js` (Apache-2.0) with `@tesseract.js-data/eng` (MIT). Its worker, three WebAssembly cores (~12 MB) and English data (~11 MB) are copied to `/ocr` at build and passed as explicit paths, so it never touches its CDN. Its default CDN strings stay in the bundle, allowlisted in `scan-dist` and blocked by the CSP. OCR runs automatically for newly added images, in a queue with progress and Cancel (EC-08). The service worker caches the OCR files on first use rather than precaching ~23 MB.
+- **PDF export (F-IO-04)** uses a ~60-line PDF writer (one JPEG per page, page sized to the image), not a library. Empty pages are skipped. There is no text layer.
+- **Command palette (F-PR-02)** takes **Ctrl/Cmd+K**, which in Excalidraw is "add link to element"; that remains available from Excalidraw's context menu. Every built-in shape is a palette command ("Insert Load balancer (System design)").
+- **Tags (F-WS-04)** are lowercase, `#`-less, at most 20 per page. Filtering hides rows rather than reordering, and drag-reorder is off while a filter is active.
+- **Bug fix (data loss):** an edit made within the 0.4 s autosave window before switching pages was lost. On unmount, the canvas read the scene back from Excalidraw after Excalidraw had torn it down. It now saves from the latest `onChange` snapshot (`tests/e2e/autosave.spec.ts`).
+
+## 2026-12-04 · Phase 2 (GitHub sync) implementation decisions
+**Auth**
+- **PKCE (S256) is used.** GitHub added PKCE support for GitHub Apps in July 2025 (github.blog changelog 2025-07-14).
+- Logout revokes the whole authorization (`DELETE /applications/{client_id}/grant`), so GitHub shows no active authorization afterwards (config doc §9.1 step 5). It does this rather than revoking only one token. The browser sends its in-memory access token in the logout body; without one, the function trades the refresh token for one first.
+- The browser keeps a non-secret "has connected" flag in IndexedDB, and calls `/api/auth/refresh` only when that flag is set. Someone who never connects therefore makes zero auth requests (EC-09). The access token itself stays in memory (SEC-06).
+- Shared server code lives in `server/auth.ts`; `functions/api/auth/*.ts` are thin route files. The middleware is `functions/api/_middleware.ts`, scoped to `/api/*`. A root middleware would also run on every static asset and stamp `Cache-Control: no-store` on them.
+
+**Sync engine**
+- No `GET /git/commits/{sha}`. It is not on the GH-16 allowlist, and `GET /git/trees/{commitSha}?recursive=1` already resolves a commit to its tree and returns the tree's own sha (used as `base_tree`).
+- Conflicts are pages whose files changed on GitHub since the last sync *and* differ from local. Pages added on another device and missing locally count as conflicts, so they are never silently deleted.
+- `preview.svg` thumbnails leave out images: images already live once in `assets/`, and embedding them would double repo size. Fonts are referenced by name (the CSP forbids the font subsetter).
+- A workspace opened from GitHub keeps the repo's folder name even if another local workspace uses the same slug, because its sync must write to that folder.
+- A public repo is acknowledged once per repo; the acknowledgement is stored locally (`publicAck:owner/repo`).
+
+**Testing the GitHub UI (deviation from 03-TEST-SCENARIOS §8.1 / config doc §9)**
+- The spec suggests running MSW inside the app under a build flag. Instead, Playwright routes the browser's `api.github.com` and `/api/auth/*` requests into the same MSW handlers and in-memory fake, which run in the test process (`tests/e2e/github.ts`, using MSW `getResponse`). This keeps the intent (never real GitHub; the mock cannot ship), with three gains:
+  - no mock code or service worker in any app build, and no clash with the offline service worker;
+  - two-device scenarios simply share one fake;
+  - the GH-16 allowlist audit runs on every request.
+- The real auth functions still run under Wrangler for SEC-T08 (headers) and SEC-T11 (CSRF checks), with test-only, non-secret bindings in `playwright.config.ts`. Their logic is unit-tested with mocked `fetch` (AUTH-01…08).
+- The E2E network guard now fails any test that reaches `api.github.com` or `/api/auth/*` without the GitHub fixture. Browsers log GitHub's expected 404/409/422 responses as console errors; those are exempt.
+
+**Dependabot** ignores TypeScript ≥ 6.1 until typescript-eslint supports it (see the TS 6.0 entry below).
+
+## 2026-12-04 · Phase 1 implementation decisions
+**Data and format**
+- Assets store `bytes: Uint8Array`, not a `Blob` (spec §8 says Blob). Hashing, zipping and sync all need bytes, and it works in unit tests (fake-indexeddb).
+- Pages keep `ocr: Record<sha256, text>` locally, matching `page.json`, instead of a single `ocrText` string.
+- The workspace slug is fixed at creation. Renaming a workspace changes its display name only, so its repo folder never moves (page renames still move page folders, per spec).
+- A single exported `page.json` carries no images (spec §9.3 forbids image data in JSON). Importing one warns how many images are missing and points to the workspace zip.
+
+**Images (F-MD-01..03, SEC-13)**
+- Every image is decoded, re-encoded to WebP (PNG where a browser cannot encode WebP), named by the SHA-256 of the *re-encoded* bytes, then shown. Paste and drop are intercepted before Excalidraw sees them, and Excalidraw's own image tool is replaced by our "Insert image". Original bytes, EXIF included, therefore never reach memory, storage or exports.
+- SVGs containing `<foreignObject>` taint the canvas and cannot be re-encoded. They are refused with a plain-language message. Image decoding has a 10 s timeout, so a hostile file cannot hang an import.
+
+**Security and CSP**
+- `vite-plugin-pwa` was **dropped**: its `workbox-build` pulls `glob` versions with open advisories (GHSA, moderate), and the fix needs a major bump. It was replaced by a ~40-line service worker (`sw/sw.template.js`) generated at build time. This leaves 0 vulnerabilities.
+- `package.json` `overrides` pin patched versions inside Excalidraw's tree: `nanoid` (3.3.20 / 5.1.16), `lodash-es` 4.18.1, `katex` 0.19.1 (same APIs). Remove them once Excalidraw updates.
+- Excalidraw appends a CDN (`esm.sh`) as a fallback source for every font. A Vite transform (`noFontCdn` in `vite.config.ts`) removes that fallback, so the app can never try a third-party host. The build fails if the pattern stops matching after an Excalidraw upgrade.
+- zod 4 probes `new Function()` for a JIT; this violates `script-src` (no `unsafe-eval`). `z.config({ jitless: true })` turns it off.
+- SVG exports use `skipInliningFonts`: Excalidraw's font subsetter needs `eval`, which our CSP forbids. Exported SVG text references fonts by name. Viewers without Excalifont fall back to a system font. PNG exports are unaffected.
+- Embeds are disabled (`validateEmbeddable` returns false; CSP `frame-src 'none'`). Imported elements keep `link` only for http(s) URLs. `embeddable`/`iframe` elements are dropped on import.
+- `scripts/scan-dist.ts` (SEC-T10) lists every host string in `dist/`. 31 inert third-party hosts (help links, embed allowlists, namespaces) are allowlisted with reasons in `scripts/scan-dist-allowlist.json`. Any new one fails the build.
+
+**Shapes (human request, see entry below)**
+- ~120 original shapes ship in Phase 1, ahead of Phase 3, as Excalidraw library items in five categories: Flowchart (22), System design (50), UML (16), ER/database (9), Network (10). The user drags them from the canvas's own Library panel. User-added library items persist locally.
+
+**Tests**
+- E2E runs against two local Wrangler servers (HTTP), each with the real auth functions:
+  - port 8788 serves `dist/` exactly as deployed. It is used by Chromium, Firefox and perf, and by the exact-header checks (SEC-T08).
+  - port 8789 serves `dist-webkit/` for WebKit (`scripts/webkit-dist.ts`). It is identical except that its CSP omits `upgrade-insecure-requests`. WebKit applies that directive even to `http://localhost`, which breaks the page, and Wrangler's local HTTPS server (tried first) stalled chunk downloads under load.
+  - Offline (P1-06) runs on Chromium and WebKit. Firefox's emulated offline mode fails navigations before the service worker answers (`NS_ERROR_OFFLINE`).
+  - Tablet pen/multi-touch (P3-03) and the perf budget (NF-01) are Chromium only, because they need DevTools-protocol emulation.
+  - Tests using the GitHub fake block service workers: Playwright cannot route requests from service-worker-controlled pages in WebKit/Firefox.
+  - All limits live in `playwright.config.ts` `testIgnore` or fixture options, never `.skip`.
+- NF-01's "no long task > 200 ms" is measured during panning, as the spec words it. A warm-up pan runs first. Zooming is included in the median-frame measurement.
+- The axe scan (NF-03) excludes the third-party Excalidraw canvas UI.
+- `@axe-core/playwright` is MPL-2.0, but dev-only and named by the spec, like `lightningcss`/`sharp`.
+- The console guard allows Chrome's "Permissions policy violation: unload" message, which comes from Excalidraw's own `unload` listener.
+- Playwright runs at most 4 workers, with a 15 s expect timeout: each test loads ~6 MB of Excalidraw into a fresh, cache-less browser. Projects run one browser at a time (Chromium → Firefox → WebKit → perf). On one machine, parallel browsers starve each other: Firefox contexts hang on close, and perf needs a quiet CPU. Consequence: if Chromium or Firefox fails, WebKit and perf do not run until it is fixed.
+
 ## 2026-12-03 · GitHub is an optional add-on, never required (human decision — major)
 - **Decision:** Users can use the full whiteboard (workspaces, pages, drawing, notes, screenshots, import/export) without ever linking GitHub. GitHub is how they *save off-device* (backup, other devices, history) if they choose to.
 - **Spec changes (v1.1):** §1.2 vision bullet; new §3 principle 8; §5.7 marked opt-in; §13.1 welcome/top-bar wording; §19 decision row; Phase 1 DoD adds **EC-09**. `03-TEST-SCENARIOS.md`: new **EC-09** ("Never connect GitHub"), added to the Phase 1 gate.
