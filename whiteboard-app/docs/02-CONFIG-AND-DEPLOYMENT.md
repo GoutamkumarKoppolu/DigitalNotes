@@ -94,9 +94,10 @@ Create **two** apps so development can never affect production:
 | Homepage URL | `http://localhost:8788` | `https://<project>.pages.dev` |
 | Callback URL(s) | `http://localhost:8788/api/auth/callback` and `https://staging.<project>.pages.dev/api/auth/callback` | `https://<project>.pages.dev/api/auth/callback` (+ custom domain one, if any) |
 | Expire user authorization tokens | ✅ **On** | ✅ **On** |
-| Request user authorization (OAuth) during installation | ✅ On | ✅ On |
+| Request user authorization (OAuth) during installation | ❌ **Off** (users sign in with **Connect GitHub**; with this on, the Setup URL below cannot be set) | ❌ **Off** |
 | Enable Device Flow | ❌ Off | ❌ Off |
-| Setup URL | (blank) | (blank) |
+| Setup URL | `https://staging.<project>.pages.dev/` | `https://<project>.pages.dev/` |
+| Redirect on update | ✅ **On** (after the user picks repos on GitHub, they come straight back to the app) | ✅ **On** |
 | Webhook → Active | ❌ **Off** (we don't need webhooks) | ❌ **Off** |
 
 **Permissions** — set exactly these, nothing else:

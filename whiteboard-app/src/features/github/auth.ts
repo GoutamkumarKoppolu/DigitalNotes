@@ -40,6 +40,39 @@ export async function handleAuthRedirect(): Promise<
 
 export const connect = () => location.assign('/api/auth/login')
 
+const APP_SLUG = import.meta.env.VITE_GITHUB_APP_SLUG as string | undefined
+export const INSTALL_URL = APP_SLUG
+  ? `https://github.com/apps/${APP_SLUG}/installations/new`
+  : 'https://github.com/settings/installations'
+
+/**
+ * Go to GitHub's repo-access page in this tab. With the GitHub App's "Redirect on update" on,
+ * GitHub sends the user back to the setup URL (the app) when they save, and the dialog reopens.
+ * `known` are the repos already listed, so the one just added can be picked out on return.
+ */
+export async function manageRepoAccess(
+  returnTo: 'sync' | 'open',
+  known?: string[],
+) {
+  await db.settings.put({ key: 'githubPending', value: returnTo })
+  if (known) await db.settings.put({ key: 'reposBefore', value: known })
+  else await db.settings.delete('reposBefore')
+  location.assign(INSTALL_URL)
+}
+
+/**
+ * Back from GitHub's repo-access page? Clean the URL. GitHub's installation_id is never used:
+ * anyone can forge it, and the repo list is always read fresh from the API.
+ */
+export function handleAccessRedirect(): boolean {
+  const url = new URL(location.href)
+  if (!url.searchParams.has('installation_id')) return false
+  url.searchParams.delete('installation_id')
+  url.searchParams.delete('setup_action')
+  history.replaceState(null, '', url.pathname + url.search + url.hash)
+  return true
+}
+
 // Refresh tokens rotate: two refreshes at once would spend the same one, and the loser would
 // sign the user out. Concurrent callers share one refresh.
 let refreshing: Promise<string | null> | null = null

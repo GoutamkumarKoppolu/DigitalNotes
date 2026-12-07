@@ -64,6 +64,9 @@ Vite + React + TS strict, ESLint/Prettier, Vitest, Playwright (3 browsers), CSP 
 - Images that come from zips or GitHub are hash-checked but not re-encoded or magic-byte-checked. Images imported locally are always re-encoded.
 - The "empty repo" safety status treats any 404 on `contents/` as empty. A stricter check would confirm with `git/ref` (409 "Git Repository is empty").
 
+## 2026-12-07 · Repo access without tab juggling
+"Give InkVault access" now opens GitHub in the same tab, and GitHub returns the user to the dialog. A single new repo goes straight to the push preview. "Create new repo" opens GitHub's form filled in. The repo list refreshes when the user comes back to the tab. See DECISIONS 2026-12-07. **Human step:** in both GitHub Apps, turn off "Request user authorization (OAuth) during installation", set the Setup URL, and turn on "Redirect on update" (config doc table).
+
 ## Next (human)
 Decide D1 (name), D2 (domain) and D5 (PAT mode). Register the GitHub Apps, set up Cloudflare Pages, run the live smoke test (config doc §9.1), complete the release checklist, deploy to production. Add a LICENSE file (package.json says MIT; the copyright holder is yours to name).
 

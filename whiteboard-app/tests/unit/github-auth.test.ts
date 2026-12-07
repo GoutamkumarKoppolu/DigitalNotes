@@ -3,8 +3,11 @@ import {
   connect,
   disconnect,
   getToken,
+  handleAccessRedirect,
   handleAuthRedirect,
+  INSTALL_URL,
   isConnected,
+  manageRepoAccess,
 } from '../../src/features/github/auth'
 import { workspaceReadme } from '../../src/features/github/readme'
 import { db } from '../../src/storage/db'
@@ -49,6 +52,16 @@ test('the redirect back from GitHub is recorded and removed from the URL', async
   expect(await handleAuthRedirect()).toBe('error')
   expect(location.search).toBe('')
   expect(await handleAuthRedirect()).toBeNull()
+})
+
+test("back from GitHub's repo-access page: the URL is cleaned and the forgeable installation_id is not kept", async () => {
+  history.replaceState(null, '', '/?installation_id=42&setup_action=update#h')
+  expect(handleAccessRedirect()).toBe(true)
+  expect(location.search).toBe('')
+  expect(location.hash).toBe('#h')
+  expect(await db.settings.toArray()).toEqual([]) // nothing stored, still not connected
+  expect(await isConnected()).toBe(false)
+  expect(handleAccessRedirect()).toBe(false)
 })
 
 test('GH-01: token fetched once, kept in memory only, refreshed when forced or near expiry', async () => {
@@ -124,6 +137,24 @@ test('connect navigates to the login endpoint', () => {
   vi.stubGlobal('location', { ...location, assign })
   connect()
   expect(assign).toHaveBeenCalledWith('/api/auth/login')
+})
+
+test('giving repo access leaves for GitHub in this tab and remembers where to come back to', async () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { ...location, assign })
+  await manageRepoAccess('sync', ['meera/courses'])
+  expect(assign).toHaveBeenCalledWith(INSTALL_URL)
+  expect(await db.settings.get('githubPending')).toMatchObject({
+    value: 'sync',
+  })
+  expect(await db.settings.get('reposBefore')).toMatchObject({
+    value: ['meera/courses'],
+  })
+  await manageRepoAccess('open') // no list on screen: nothing stale is left to compare with
+  expect(await db.settings.get('githubPending')).toMatchObject({
+    value: 'open',
+  })
+  expect(await db.settings.get('reposBefore')).toBeUndefined()
 })
 
 test('workspace README links previews when present and escapes Markdown in names', () => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '../../app/store'
+import { APP_NAME } from '../../config'
 import { Modal } from '../../app/ui/Modal'
 import { EXT_BY_MIME } from '../../format/schema'
 import {
@@ -11,7 +12,7 @@ import { sha256Hex } from '../../lib/hash'
 import { pagesWithSecrets } from '../../security/secrets'
 import { db, type Link } from '../../storage/db'
 import * as repo from '../../storage/repo'
-import { connect, disconnect, isConnected } from './auth'
+import { connect, disconnect, isConnected, manageRepoAccess } from './auth'
 import { GitHubError } from './client'
 import { gh, loadLocalWorkspace } from './local'
 import {
@@ -28,10 +29,12 @@ import {
 
 // Spec §13.1 item 3: connect → pick repo (with safety status) → preview → push → result.
 
-const APP_SLUG = import.meta.env.VITE_GITHUB_APP_SLUG as string | undefined
-export const INSTALL_URL = APP_SLUG
-  ? `https://github.com/apps/${APP_SLUG}/installations/new`
-  : 'https://github.com/settings/installations'
+// GitHub's own new-repo form, filled in; the app never creates repos itself (GH-04).
+const NEW_REPO_URL = `https://github.com/new?${new URLSearchParams({
+  name: 'inkvault-boards',
+  visibility: 'private',
+  owner: '@me',
+})}`
 const INSTALLATIONS_URL = 'https://github.com/settings/installations'
 
 type Choice = 'mine' | 'github' | 'both'
@@ -39,7 +42,12 @@ type Step =
   | { name: 'loading'; text: string }
   | { name: 'naming' }
   | { name: 'connect' }
-  | { name: 'pick'; repos: (RepoInfo & { safety?: Safety })[] }
+  | {
+      name: 'pick'
+      repos: (RepoInfo & { safety?: Safety })[]
+      /** Repos that appeared since the list was last seen, e.g. just given access on GitHub. */
+      added: string[]
+    }
   | { name: 'public'; link: Link }
   | { name: 'conflicts'; link: Link; plan: SyncPlan; safety: Safety }
   | {
@@ -52,6 +60,8 @@ type Step =
   | { name: 'done'; link: Link; commitSha: string | null }
   | { name: 'disconnected'; revoked: boolean }
   | { name: 'error'; message: string; kind?: string }
+
+const fullName = (r: RepoInfo) => `${r.owner}/${r.name}`
 
 const message = (e: unknown) =>
   e instanceof GitHubError || e instanceof Error
@@ -116,22 +126,74 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
     [workspaceId],
   )
 
-  const pick = useCallback(async () => {
-    try {
-      setStep({ name: 'loading', text: 'Loading your repos…' })
-      const repos = await listGrantedRepos(gh)
-      setStep({ name: 'pick', repos })
-      const checked = await Promise.all(
-        repos.map(async (r) => ({
-          ...r,
-          safety: await checkRepo(gh, r.owner, r.name),
-        })),
-      )
-      setStep((s) => (s.name === 'pick' ? { name: 'pick', repos: checked } : s))
-    } catch (e) {
-      fail(e)
-    }
-  }, [])
+  const choose = useCallback(
+    async (r: RepoInfo) => {
+      if (!workspaceId) return
+      await plan({
+        workspaceId,
+        repoOwner: r.owner,
+        repoName: r.name,
+        branch: r.defaultBranch,
+        installationId: r.installationId,
+        lastSyncedCommitSha: null,
+        lastSyncedBlobShas: {},
+      })
+    },
+    [workspaceId, plan],
+  )
+
+  /**
+   * List the repos the app can use. `known`: the repos listed before (when coming back to the
+   * tab); otherwise those saved before leaving for GitHub's repo-access page, if any.
+   */
+  const pick = useCallback(
+    async (known?: string[]) => {
+      try {
+        if (!known) setStep({ name: 'loading', text: 'Loading your repos…' })
+        const repos = await listGrantedRepos(gh)
+        const before =
+          known ??
+          ((await db.settings.get('reposBefore'))?.value as
+            string[] | undefined)
+        await db.settings.delete('reposBefore')
+        const added = before
+          ? repos.map(fullName).filter((n) => !before.includes(n))
+          : []
+        if (known && !added.length && repos.length === known.length) return // nothing changed
+        const first = [
+          ...repos.filter((r) => added.includes(fullName(r))),
+          ...repos.filter((r) => !added.includes(fullName(r))),
+        ]
+        setStep({ name: 'pick', repos: first, added })
+        const checked = await Promise.all(
+          first.map(async (r) => ({
+            ...r,
+            safety: await checkRepo(gh, r.owner, r.name),
+          })),
+        )
+        // Exactly one repo was just added and it can be used: go straight to the preview.
+        const usable = checked.filter(
+          (r) => added.includes(fullName(r)) && r.safety.status !== 'refused',
+        )
+        if (added.length === 1 && usable.length === 1)
+          return await choose(usable[0])
+        setStep((s) => (s.name === 'pick' ? { ...s, repos: checked } : s))
+      } catch (e) {
+        fail(e)
+      }
+    },
+    [choose],
+  )
+
+  // Back from another tab (e.g. after creating a repo on GitHub): the list refreshes itself.
+  const listed = step.name === 'pick' ? step.repos.map(fullName) : null
+  const listedKey = listed?.join('\n') ?? null
+  useEffect(() => {
+    if (listedKey === null) return
+    const onFocus = () => void pick(listedKey ? listedKey.split('\n') : [])
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [listedKey, pick])
 
   const begin = useCallback(
     async (askName: boolean) => {
@@ -170,20 +232,6 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
       await refresh()
     }
     await begin(false)
-  }
-
-  async function choose(r: RepoInfo) {
-    if (!workspaceId) return
-    const link: Link = {
-      workspaceId,
-      repoOwner: r.owner,
-      repoName: r.name,
-      branch: r.defaultBranch,
-      installationId: r.installationId,
-      lastSyncedCommitSha: null,
-      lastSyncedBlobShas: {},
-    }
-    await plan(link)
   }
 
   async function push(link: Link, p: SyncPlan, safety: Safety) {
@@ -292,7 +340,9 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
           connect()
         }}
         onChoose={choose}
-        onRefresh={pick}
+        onManageAccess={() =>
+          void manageRepoAccess('sync', listed ?? undefined)
+        }
         onAcknowledge={async (link) => {
           await db.settings.put({
             key: `publicAck:${link.repoOwner}/${link.repoName}`,
@@ -300,10 +350,10 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
           })
           await plan(link)
         }}
-        onCancelPublic={pick}
+        onCancelPublic={() => void pick()}
         onResolve={resolve}
         onPush={push}
-        onChangeRepo={pick}
+        onChangeRepo={() => void pick()}
         onRetry={async () => {
           const link = workspaceId ? await db.links.get(workspaceId) : undefined
           if (link) await plan(link)
@@ -324,7 +374,7 @@ interface BodyProps {
   onName: (name: string | null) => void
   onConnect: () => void
   onChoose: (r: RepoInfo) => void
-  onRefresh: () => void
+  onManageAccess: () => void
   onAcknowledge: (link: Link) => void
   onCancelPublic: () => void
   onResolve: (
@@ -349,6 +399,7 @@ const SAFETY_LABEL: Record<Safety['status'], string> = {
 function Body(p: BodyProps) {
   const { step } = p
   const [ack, setAck] = useState(false)
+  const [creating, setCreating] = useState(false)
   const [choices, setChoices] = useState<Record<string, Choice>>({})
 
   if (step.name === 'loading') return <p role="status">{step.text}</p>
@@ -415,6 +466,9 @@ function Body(p: BodyProps) {
               return (
                 <li key={full}>
                   <span className="repo-name">{full}</span>
+                  {step.added.includes(full) && (
+                    <span className="badge">Just added</span>
+                  )}
                   <span className="badge">
                     {r.private ? 'Private' : 'Public'}
                   </span>
@@ -439,32 +493,40 @@ function Body(p: BodyProps) {
           </ul>
         ) : (
           <p>
-            No repos are shared with the app yet. Give it access to one repo on
-            GitHub, then refresh.
+            No repos are shared with the app yet. Give it access to one, or
+            create a new repo first.
           </p>
         )}
         <p className="muted">
           Repos that already contain other files can’t be used, to protect your
           projects.
         </p>
+        {creating && (
+          <p role="status">
+            After you create the repo on GitHub, click{' '}
+            <strong>Give {APP_NAME} access</strong> and tick it.
+          </p>
+        )}
+        <p className="muted">
+          Giving access opens GitHub in this tab, and brings you back here when
+          you click Save.
+        </p>
         <div className="modal-actions">
           <a
             className="button"
-            href={INSTALL_URL}
+            href={NEW_REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-          >
-            Manage repo access
-          </a>
-          <a
-            className="button"
-            href="https://github.com/new"
-            target="_blank"
-            rel="noopener noreferrer"
+            onClick={() => setCreating(true)}
           >
             Create new repo
           </a>
-          <button onClick={p.onRefresh}>Refresh list</button>
+          <button
+            className={creating || !step.repos.length ? 'primary' : undefined}
+            onClick={p.onManageAccess}
+          >
+            Give {APP_NAME} access
+          </button>
           <button onClick={p.onDisconnect}>Disconnect GitHub</button>
         </div>
       </>
@@ -675,14 +737,7 @@ function Body(p: BodyProps) {
           </button>
         )}
         {step.kind === 'notFound' && (
-          <a
-            className="button"
-            href={INSTALL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Manage repo access
-          </a>
+          <button onClick={p.onManageAccess}>Give {APP_NAME} access</button>
         )}
         {(step.kind === 'refused' ||
           step.kind === 'notFound' ||
