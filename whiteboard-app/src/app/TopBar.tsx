@@ -1,7 +1,14 @@
 import { useRef } from 'react'
-import { addStickyNote, getCanvasApi } from '../features/canvas/api'
 import {
+  addStickyNote,
+  applyAutoLayout,
+  getCanvasApi,
+  openMermaid,
+} from '../features/canvas/api'
+import {
+  exportExcalidraw,
   exportPageJson,
+  exportPdf,
   exportPng,
   exportSvg,
   exportWorkspaceZip,
@@ -14,6 +21,12 @@ interface Props {
   onFiles: (files: File[]) => void
   onSaveToGitHub: () => void
   onShortcuts: () => void
+  onPrivacy: () => void
+  onSearch: () => void
+  onCommands: () => void
+  onRedact: () => void
+  onHistory: () => void
+  onPresent: () => void
 }
 
 export function TopBar({
@@ -21,6 +34,12 @@ export function TopBar({
   onFiles,
   onSaveToGitHub,
   onShortcuts,
+  onPrivacy,
+  onSearch,
+  onCommands,
+  onRedact,
+  onHistory,
+  onPresent,
 }: Props) {
   const {
     pages,
@@ -79,7 +98,9 @@ export function TopBar({
             ? 'Saving…'
             : saveState === 'saved'
               ? 'Saved locally'
-              : ''}
+              : saveState === 'failed'
+                ? 'Not saved'
+                : ''}
         </span>
         <button
           disabled={readOnly}
@@ -130,8 +151,65 @@ export function TopBar({
             >
               Workspace as .zip
             </button>
+            <button
+              onClick={withApi((api) =>
+                exportExcalidraw(api, page?.slug ?? 'page'),
+              )}
+            >
+              Page as .excalidraw
+            </button>
+            <button
+              onClick={run(() =>
+                workspaceId && pageId
+                  ? exportPdf(workspaceId, pageId)
+                  : undefined,
+              )}
+            >
+              Page as PDF
+            </button>
+            <button
+              onClick={run(() =>
+                workspaceId ? exportPdf(workspaceId) : undefined,
+              )}
+            >
+              All pages as PDF
+            </button>
           </div>
         </details>
+        <details className="menu">
+          <summary>More</summary>
+          <div className="menu-items">
+            <button disabled={readOnly} onClick={withApi(openMermaid)}>
+              Insert Mermaid diagram
+            </button>
+            <button
+              disabled={readOnly}
+              onClick={withApi((api) => applyAutoLayout(api, 'TB'))}
+            >
+              Auto-layout: top-down
+            </button>
+            <button
+              disabled={readOnly}
+              onClick={withApi((api) => applyAutoLayout(api, 'LR'))}
+            >
+              Auto-layout: left-right
+            </button>
+            <button disabled={readOnly} onClick={onRedact}>
+              Redact selected image
+            </button>
+            <button onClick={onHistory}>Page history…</button>
+            <button onClick={onPresent}>Present</button>
+            <button onClick={onCommands}>All commands…</button>
+            <button onClick={onPrivacy}>Privacy</button>
+          </div>
+        </details>
+        <button
+          onClick={onSearch}
+          aria-label="Search all pages"
+          title="Search (Ctrl+Shift+F)"
+        >
+          Search
+        </button>
         <button
           disabled={readOnly}
           onClick={() => importInput.current?.click()}

@@ -103,9 +103,20 @@ test('GH-13 / SEC-15: disconnect posts the in-memory token to logout and forgets
   expect(JSON.parse(String(init.body))).toEqual({ accessToken: TOKEN })
   expect(await isConnected()).toBe(false)
   expect(await getToken()).toBeNull()
-  // Offline logout still clears local state.
+  // Offline logout still clears local state, and reports that GitHub wasn't told.
   fetchMock.mockRejectedValueOnce(new TypeError('offline'))
-  await expect(disconnect()).resolves.toBeUndefined()
+  await expect(disconnect()).resolves.toBe(false)
+  fetchMock.mockResolvedValueOnce(new Response('{}', { status: 502 }))
+  await expect(disconnect()).resolves.toBe(false)
+})
+
+test('concurrent callers share one refresh (refresh tokens rotate)', async () => {
+  history.replaceState(null, '', '/?github=connected')
+  await handleAuthRedirect()
+  fetchMock.mockResolvedValueOnce(ok())
+  const tokens = await Promise.all([getToken(), getToken(true), getToken()])
+  expect(tokens).toEqual([TOKEN, TOKEN, TOKEN])
+  expect(fetchMock).toHaveBeenCalledTimes(1)
 })
 
 test('connect navigates to the login endpoint', () => {

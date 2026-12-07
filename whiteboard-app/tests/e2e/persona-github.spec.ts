@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import { createWorkspace, waitForCanvas } from './helpers'
+import { connectViaGitHub, createWorkspace, waitForCanvas } from './helpers'
 import { expect, MARKER, routeGitHub, test, type FakeGitHub } from './github'
 
 // Persona scenarios that involve GitHub (P1-07 is in github.spec.ts): P2-06, P3-04…P3-07.
@@ -24,8 +24,10 @@ async function connectAndSync(
 ) {
   await openSync(page)
   if (!connected) {
-    await dialog(page).getByRole('button', { name: 'Connect GitHub' }).click()
-    await waitForCanvas(page)
+    await connectViaGitHub(
+      page,
+      dialog(page).getByRole('button', { name: 'Connect GitHub' }),
+    )
   }
   await dialog(page)
     .getByRole('button', { name: `Use ${repo}` })
@@ -103,8 +105,10 @@ test('P2-06 / SEC-T13 a public repo needs an explicit "I understand"; cancel wri
   github.grant(1, 'arjun/payments-design')
   await createWorkspace(page, 'Payments Platform Design')
   await openSync(page)
-  await dialog(page).getByRole('button', { name: 'Connect GitHub' }).click()
-  await waitForCanvas(page)
+  await connectViaGitHub(
+    page,
+    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
+  )
 
   await dialog(page)
     .getByRole('button', { name: 'Use arjun/payments-design' })
@@ -133,6 +137,33 @@ test('P2-06 / SEC-T13 a public repo needs an explicit "I understand"; cancel wri
   await openSync(page)
   await expect(dialog(page).getByRole('button', { name: 'Push' })).toBeVisible()
   await expect(dialog(page).getByText('is public')).toHaveCount(0)
+})
+
+test('SEC-14 a linked repo that is later made public asks again before the next sync', async ({
+  page,
+  github,
+}) => {
+  await github.addRepo('arjun/notes', { files: { 'README.md': 'x' } })
+  github.grant(1, 'arjun/notes')
+  await createWorkspace(page, 'Payments Platform Design')
+  await openSync(page)
+  await connectViaGitHub(
+    page,
+    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
+  )
+  await dialog(page).getByRole('button', { name: 'Use arjun/notes' }).click()
+  await dialog(page).getByRole('button', { name: 'Push' }).click()
+  await expect(dialog(page).getByRole('status')).toContainText('Synced ✓')
+  await dialog(page).getByRole('button', { name: 'Done' }).click()
+
+  github.repos['arjun/notes'].private = false
+  await page.getByLabel('Notes (Markdown)').fill('Idempotency keys')
+  await page.waitForTimeout(800)
+  const before = writes(github).length
+  await openSync(page)
+  await expect(dialog(page).getByRole('alert')).toContainText('is public')
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click()
+  expect(writes(github)).toHaveLength(before)
 })
 
 test('P3-04 two workspaces in one repo, each commit touches only its own folder', async ({

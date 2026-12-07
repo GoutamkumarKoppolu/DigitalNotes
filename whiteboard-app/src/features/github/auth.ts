@@ -40,10 +40,19 @@ export async function handleAuthRedirect(): Promise<
 
 export const connect = () => location.assign('/api/auth/login')
 
+// Refresh tokens rotate: two refreshes at once would spend the same one, and the loser would
+// sign the user out. Concurrent callers share one refresh.
+let refreshing: Promise<string | null> | null = null
+
 /** A valid access token, refreshing it when needed; null when not connected. */
 export async function getToken(force = false): Promise<string | null> {
   if (!force && token && token.expiresAt - 60_000 > Date.now())
     return token.value
+  refreshing ??= refresh().finally(() => (refreshing = null))
+  return refreshing
+}
+
+async function refresh(): Promise<string | null> {
   if (!(await isConnected())) return null
   let res: Response
   try {
@@ -73,15 +82,19 @@ export async function getToken(force = false): Promise<string | null> {
   return token.value
 }
 
-/** SEC-15: revoke with GitHub (server side), clear the cookie and the in-memory token. */
-export async function disconnect() {
+/**
+ * SEC-15: revoke with GitHub (server side), clear the cookie and the in-memory token.
+ * Resolves false when GitHub could not confirm the revoke (offline, GitHub down).
+ */
+export async function disconnect(): Promise<boolean> {
   const accessToken = token?.value
   token = null
   await setConnected(false)
-  await fetch('/api/auth/logout', {
+  const res = await fetch('/api/auth/logout', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(accessToken ? { accessToken } : {}),
     credentials: 'same-origin',
-  }).catch(() => undefined) // local state is already cleared
+  }).catch(() => null) // local state is already cleared
+  return res?.ok === true
 }

@@ -283,6 +283,7 @@ export const logout: Handler = async ({ request, env }) => {
   let accessToken =
     typeof body.accessToken === 'string' ? body.accessToken : undefined
   const stored = await unseal<string>(env, readCookie(request, env, RT_COOKIE))
+  let revoked = !accessToken && !stored // nothing to revoke
   try {
     if (!accessToken && stored) {
       const res = await redeemRefreshToken(env, stored)
@@ -290,22 +291,33 @@ export const logout: Handler = async ({ request, env }) => {
         accessToken = res.body.access_token
     }
     // Revoke the whole authorization, so GitHub shows no active grant (config doc §9.1 step 5).
-    if (accessToken)
-      await fetch(`${API}/applications/${env.GITHUB_APP_CLIENT_ID}/grant`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Basic ${btoa(`${env.GITHUB_APP_CLIENT_ID}:${env.GITHUB_APP_CLIENT_SECRET}`)}`,
-          Accept: 'application/vnd.github+json',
-          'Content-Type': 'application/json',
+    if (accessToken) {
+      const res = await fetch(
+        `${API}/applications/${env.GITHUB_APP_CLIENT_ID}/grant`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Basic ${btoa(`${env.GITHUB_APP_CLIENT_ID}:${env.GITHUB_APP_CLIENT_SECRET}`)}`,
+            Accept: 'application/vnd.github+json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ access_token: accessToken }),
+          signal: AbortSignal.timeout(10_000),
         },
-        body: JSON.stringify({ access_token: accessToken }),
-        signal: AbortSignal.timeout(10_000),
-      })
+      )
+      revoked = res.ok || res.status === 404 // 404: the grant is already gone
+    }
   } catch {
-    log('logout', 204, 'revoke_failed') // cookie is still cleared below
+    revoked = false
+  }
+  // The cookie is cleared either way; the client tells the user if GitHub still has the grant.
+  const cookie = [clearCookie(env, RT_COOKIE, 'Strict')]
+  if (!revoked) {
+    log('logout', 502, 'revoke_failed')
+    return json(502, { error: 'revoke_failed' }, cookie)
   }
   log('logout', 204)
-  return json(204, null, [clearCookie(env, RT_COOKIE, 'Strict')])
+  return json(204, null, cookie)
 }
 
 /** Security headers on function responses too (config doc §7); no request logging (SEC-16). */

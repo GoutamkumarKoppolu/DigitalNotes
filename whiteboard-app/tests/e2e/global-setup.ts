@@ -84,6 +84,47 @@ export default async function globalSetup() {
     `${GEN}/diagram.png`,
     Buffer.from(await draw('image/png', 'Client → Server', 480, 240), 'base64'),
   )
+  // P1-08 / P1-09: clear black-on-white text for OCR, and a "screenshot" with a phone number.
+  const textImage = (lines: string[], w: number, h: number) =>
+    page.evaluate(
+      ({ lines, w, h }) => {
+        const c = document.createElement('canvas')
+        c.width = w
+        c.height = h
+        const g = c.getContext('2d')
+        if (!g) throw new Error('no 2d context')
+        g.fillStyle = '#ffffff'
+        g.fillRect(0, 0, w, h)
+        g.fillStyle = '#000000'
+        g.font = 'bold 48px Arial, sans-serif'
+        lines.forEach((line, i) => g.fillText(line, 40, 90 + i * 80))
+        return c.toDataURL('image/png').split(',')[1]
+      },
+      { lines, w, h },
+    )
+  writeFileSync(
+    `${GEN}/ocr-binary-search.png`,
+    Buffer.from(
+      await textImage(['Binary Search: O(log n)'], 900, 160),
+      'base64',
+    ),
+  )
+  writeFileSync(
+    `${GEN}/screenshot-with-phone.png`,
+    Buffer.from(
+      await textImage(['Contact support', 'Phone: 555-0142'], 800, 260),
+      'base64',
+    ),
+  )
+
+  // EC-08: twenty different images for the OCR queue.
+  mkdirSync(`${GEN}/ocr-batch`, { recursive: true })
+  for (let i = 1; i <= 20; i++)
+    writeFileSync(
+      `${GEN}/ocr-batch/slide-${i}.png`,
+      Buffer.from(await textImage([`Lecture slide ${i}`], 700, 140), 'base64'),
+    )
+
   // GH-12: random noise barely compresses, so it stays over 5 MB as WebP.
   const noise = await page.evaluate(() => {
     const c = document.createElement('canvas')

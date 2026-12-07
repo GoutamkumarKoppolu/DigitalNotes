@@ -22,6 +22,9 @@ export const test = base.extend<Guards>({
       const allowed = [
         ...allowConsoleErrors,
         /Permissions policy violation: unload/,
+        // Firefox: a reload aborting a download in flight (e.g. the OCR worker fetching its data).
+        // Font loads report the same abort by number (0x804B0002).
+        /NS_BINDING_ABORTED|status=2152398850 /,
       ]
 
       await context.route('**/*', (route) => {
@@ -58,7 +61,10 @@ export const test = base.extend<Guards>({
         )
           consoleErrors.push(m.text())
       })
-      page.on('pageerror', (e) => consoleErrors.push(e.message))
+      page.on('pageerror', (e) => {
+        if (!allowed.some((r) => r.test(e.message)))
+          consoleErrors.push(e.message)
+      })
 
       await use(undefined)
 

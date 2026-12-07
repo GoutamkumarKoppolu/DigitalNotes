@@ -18,6 +18,10 @@ export default function NotesPanel({
   const [markdown, setMarkdown] = useState<string | null>(null)
   const [mode, setMode] = useState<'write' | 'preview'>('write')
   const [width, setWidth] = useState(360)
+  const [backlinks, setBacklinks] = useState<{ id: string; title: string }[]>(
+    [],
+  )
+  const openPage = useApp((s) => s.openPage)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const pending = useRef<string | null>(null)
 
@@ -28,14 +32,27 @@ export default function NotesPanel({
     })
   }, [pageId])
 
+  // F-WS-05: pages that link here.
+  useEffect(() => {
+    void db.pages
+      .filter((p) => p.links.some((l) => l.targetPageId === pageId))
+      .toArray()
+      .then((ps) => setBacklinks(ps.map((p) => ({ id: p.id, title: p.title }))))
+  }, [pageId])
+
   const flush = useCallback(async () => {
     clearTimeout(timer.current)
     if (pending.current === null) return
     const value = pending.current
     pending.current = null
     setSaveState('saving')
-    await savePage(pageId, { notesMarkdown: value })
-    setSaveState('saved')
+    try {
+      await savePage(pageId, { notesMarkdown: value })
+      setSaveState('saved')
+    } catch {
+      pending.current ??= value // NF-05: keep the text for the next attempt
+      setSaveState('failed')
+    }
   }, [pageId, setSaveState])
   useEffect(() => {
     // Firefox may refuse IndexedDB writes during unload; the debounced save has already run.
@@ -85,6 +102,16 @@ export default function NotesPanel({
           window.addEventListener('pointerup', up)
         }}
       />
+      {backlinks.length > 0 && (
+        <div className="backlinks row" role="group" aria-label="Linked from">
+          <span className="muted">Linked from:</span>
+          {backlinks.map((b) => (
+            <button key={b.id} onClick={() => openPage(b.id)}>
+              ← {b.title}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="notes-tabs" role="tablist" aria-label="Notes view">
         <button
           role="tab"

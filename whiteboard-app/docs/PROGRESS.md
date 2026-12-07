@@ -27,8 +27,45 @@ Vite + React + TS strict, ESLint/Prettier, Vitest, Playwright (3 browsers), CSP 
 2. Create the Cloudflare Pages project and set `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` (encrypted), `COOKIE_ENCRYPTION_KEY` (encrypted), `APP_ORIGIN`, `VITE_GITHUB_APP_SLUG`.
 3. Run the live smoke test on `staging` and record it in `TEST-REPORT.md`.
 
-## Next: Phase 3 — productivity features
-Tags + filter (F-WS-04), global search incl. OCR (F-WS-06, F-MD-07), templates (F-WS-07, F-DG-08), Mermaid → diagram (F-DG-03), auto-layout (F-DG-04), crop / annotate / redact (F-MD-04..06), `.excalidraw` + PDF export (F-IO-04), command palette (F-PR-02). The F-DG-05/06 shape libraries are already done.
+## Phase 3 — Productivity ✅ (verified locally)
+| Features | Status |
+|---|---|
+| F-WS-04 tags + filter, F-WS-06 global search (notes, canvas text, image text), F-WS-07 / F-DG-08 nine templates | done |
+| F-DG-03 Mermaid → diagram (Excalidraw's dialog), F-DG-04 auto-layout (dagre), F-DG-05/06 shape libraries (done in Phase 1) | done |
+| F-MD-04 crop (Excalidraw native), F-MD-05 annotations, F-MD-06 destructive redaction, F-MD-07 local OCR in a worker | done |
+| F-IO-04 .excalidraw + PDF export, F-PR-02 command palette | done |
+| Scenarios P1-08…P1-10, P2-04, P2-05, P2-07, P3-08, EC-08 | E2E |
+
+## Phase 4 — History and presentation ✅ (verified locally)
+| Features | Status |
+|---|---|
+| F-WS-05 page links + backlinks, F-CV-09 laser pointer (Excalidraw's, not saved) | done |
+| F-GH-12 version history (list, read-only preview, restore), F-GH-13 visual diff | done |
+| F-PR-01 presentation mode from frames | done |
+| Scenarios P2-08, P2-09, P3-09, P3-10 | E2E |
+
+## Phase 5 — Hardening and launch (code complete; human steps pending)
+| Item | Status |
+|---|---|
+| Security review against §11 (independent read-only audit; findings below) | done |
+| SEC-18 / SEC-T17 secret warning in the sync preview | done, unit + E2E |
+| NF-05 storage full: "Not saved" state, banner, in-memory page download, retry on next change | done, E2E |
+| Privacy page (§12) from Welcome, More menu and palette | done, E2E |
+| SEC-T01 `docs/github-app-permissions.json`; SEC-T16 `npm run check:ci` (in `verify`) | done |
+| User README and CONTRIBUTING (repo root) | done |
+| F-GH-14 no-server PAT mode | not built: open decision D5 (human) |
+| Production deploy, live smoke test, release checklist (config doc) | human |
+
+**Security review fixes:** public-repo warning re-checked on every sync, including workspaces opened from GitHub and repos made public later (SEC-14). Disconnect reports when GitHub could not confirm the revoke (SEC-15). Repo trees are walked folder by folder with no recursive listing (SEC-03), and oversized files are refused before download (SEC-08). One shared token refresh, so rotating refresh tokens can't log the user out. Remote images in Markdown are shown as text (SEC-08). Mock builds are refused on any Cloudflare Pages build. Page titles are included in the secret scan.
+
+**Also fixed:** Esc in full screen now ends a presentation. Browsers keep Esc to leave full screen, and WebKit's E2E run caught it.
+
+**Review findings left open (low risk, recorded):**
+- Images that come from zips or GitHub are hash-checked but not re-encoded or magic-byte-checked. Images imported locally are always re-encoded.
+- The "empty repo" safety status treats any 404 on `contents/` as empty. A stricter check would confirm with `git/ref` (409 "Git Repository is empty").
+
+## Next (human)
+Decide D1 (name), D2 (domain) and D5 (PAT mode). Register the GitHub Apps, set up Cloudflare Pages, run the live smoke test (config doc §9.1), complete the release checklist, deploy to production. Add a LICENSE file (package.json says MIT; the copyright holder is yours to name).
 
 ## Known follow-ups
 - **Windows dev note:** if VS Code opened the folder as `d:\…` (lowercase drive), Vitest loads itself twice and fails. Run from `D:\…`.

@@ -9,16 +9,19 @@ type Pending =
   | { kind: 'deletePage'; id: string; title: string }
   | { kind: 'deleteWorkspace'; id: string; name: string }
   | { kind: 'newWorkspace' }
+  | { kind: 'tags'; id: string; title: string; tags: string[] }
   | null
 
 export function Sidebar({
   readOnly,
   onSaveToGitHub,
   onOpenFromGitHub,
+  onNewFromTemplate,
 }: {
   readOnly: boolean
   onSaveToGitHub: () => void
   onOpenFromGitHub: () => void
+  onNewFromTemplate: () => void
 }) {
   const {
     workspaces,
@@ -30,7 +33,10 @@ export function Sidebar({
     refresh,
     createWorkspace,
     notify,
+    tagFilter,
+    setTagFilter,
   } = useApp()
+  const allTags = [...new Set(pages.flatMap((p) => p.tags))].sort()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending>(null)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -104,12 +110,36 @@ export function Sidebar({
       </div>
 
       <h2 className="sidebar-heading">Pages</h2>
+      {allTags.length > 0 && (
+        <div
+          className="tag-filter row"
+          role="group"
+          aria-label="Filter pages by tag"
+        >
+          <button
+            aria-pressed={!tagFilter}
+            onClick={() => setTagFilter(undefined)}
+          >
+            All
+          </button>
+          {allTags.map((t) => (
+            <button
+              key={t}
+              aria-pressed={tagFilter === t}
+              onClick={() => setTagFilter(tagFilter === t ? undefined : t)}
+            >
+              #{t}
+            </button>
+          ))}
+        </div>
+      )}
       <ol className="page-list" aria-label="Pages">
         {pages.map((p, i) => (
           <li
             key={p.id}
             className={p.id === pageId ? 'active' : undefined}
-            draggable={!readOnly && renaming !== p.id}
+            hidden={!!tagFilter && !p.tags.includes(tagFilter)}
+            draggable={!readOnly && !tagFilter && renaming !== p.id}
             onDragStart={(e) => {
               setDragId(p.id)
               e.dataTransfer.effectAllowed = 'move'
@@ -159,6 +189,19 @@ export function Sidebar({
                   Duplicate
                 </button>
                 <button
+                  disabled={readOnly}
+                  onClick={() =>
+                    setPending({
+                      kind: 'tags',
+                      id: p.id,
+                      title: p.title,
+                      tags: p.tags,
+                    })
+                  }
+                >
+                  Tags…
+                </button>
+                <button
                   disabled={readOnly || i === 0}
                   onClick={() => void move(p.id, i - 1)}
                 >
@@ -195,6 +238,13 @@ export function Sidebar({
         }}
       >
         + Add page
+      </button>
+      <button
+        className="add-page"
+        disabled={readOnly || !workspaceId}
+        onClick={onNewFromTemplate}
+      >
+        + From template…
       </button>
 
       <div className="sidebar-footer">
@@ -233,6 +283,50 @@ export function Sidebar({
             notify(`Deleted "${pending.name}".`)
           }}
         />
+      )}
+      {pending?.kind === 'tags' && (
+        <Modal
+          title={`Tags for “${pending.title}”`}
+          onClose={() => setPending(null)}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              const raw = String(
+                new FormData(e.currentTarget).get('tags') ?? '',
+              )
+              const tags = [
+                ...new Set(
+                  raw
+                    .split(',')
+                    .map((t) => t.trim().replace(/^#/, '').toLowerCase())
+                    .filter(Boolean),
+                ),
+              ].slice(0, 20)
+              setPending(null)
+              await repo.savePage(pending.id, { tags })
+              await refresh()
+            }}
+          >
+            <label htmlFor="page-tags">Tags, separated by commas</label>
+            <input
+              id="page-tags"
+              name="tags"
+              defaultValue={pending.tags.join(', ')}
+              placeholder="e.g. os, revision"
+              autoFocus
+              maxLength={400}
+            />
+            <div className="modal-actions">
+              <button type="button" onClick={() => setPending(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="primary">
+                Save
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
       {pending?.kind === 'newWorkspace' && (
         <Modal title="New workspace" onClose={() => setPending(null)}>

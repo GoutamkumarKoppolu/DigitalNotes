@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { TestHooks } from '../../src/testHooks'
 import { expect } from './fixtures'
 
@@ -31,6 +31,19 @@ export async function waitForCanvas(page: Page) {
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
 }
 
+/**
+ * Click "Connect GitHub" and wait until the (mock) login round trip has landed back in the app.
+ * WebKit keeps the old page alive for a moment, so waiting for the canvas alone can read the
+ * page that is about to go away.
+ */
+export async function connectViaGitHub(page: Page, button: Locator) {
+  await Promise.all([
+    page.waitForURL(/[?&]github=connected/, { waitUntil: 'commit' }),
+    button.click(),
+  ])
+  await waitForCanvas(page)
+}
+
 /** Scene elements, trimmed to the fields tests compare. */
 export const sceneElements = (page: Page) =>
   page.evaluate(() =>
@@ -41,7 +54,12 @@ export const sceneElements = (page: Page) =>
       y: Math.round(e.y),
       width: Math.round(e.width),
       height: Math.round(e.height),
-      text: 'text' in e ? e.text : undefined,
+      // Labels inside shapes wrap onto several lines; compare the unwrapped originalText.
+      text: ('originalText' in e
+        ? e.originalText
+        : 'text' in e
+          ? e.text
+          : undefined) as string | undefined,
       fileId: 'fileId' in e ? e.fileId : undefined,
       groupIds: e.groupIds,
       locked: e.locked,

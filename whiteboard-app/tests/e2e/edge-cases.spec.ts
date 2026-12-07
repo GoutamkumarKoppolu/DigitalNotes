@@ -1,5 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from './fixtures'
-import { createWorkspace, waitForCanvas } from './helpers'
+import {
+  createWorkspace,
+  drawShape,
+  pageRecord,
+  sceneElements,
+  waitForCanvas,
+  waitForSave,
+} from './helpers'
 
 // EC-01…EC-03 (03-TEST-SCENARIOS §9).
 
@@ -85,4 +93,53 @@ test('EC-03 after browser data is cleared, the welcome screen offers Open from G
     fresh.getByRole('button', { name: 'Open from GitHub' }),
   ).toBeVisible()
   await cleared.close()
+})
+
+test('NF-05 storage full: clear message, a download that keeps the unsaved work, no data loss', async ({
+  page,
+}, testInfo) => {
+  await createWorkspace(page, 'Full Disk')
+  await page.evaluate(() => {
+    const pages = window.__wb.db.pages as unknown as Record<string, unknown>
+    pages.realUpdate = pages.update
+    pages.update = () =>
+      Promise.reject(new DOMException('Quota exceeded', 'QuotaExceededError'))
+  })
+  await drawShape(page, 'r', 150, 150)
+  await page.getByLabel('Notes (Markdown)').fill('remember this')
+  await expect(page.locator('.save-state')).toHaveText('Not saved')
+  const banner = page.getByRole('alert').filter({ hasText: 'storage' })
+  await expect(banner).toBeVisible()
+  await expect(
+    banner.getByRole('button', { name: 'Export workspace (.zip)' }),
+  ).toBeVisible()
+  await expect(
+    banner.getByRole('button', { name: 'Save to GitHub' }),
+  ).toBeVisible()
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    banner.getByRole('button', { name: 'Download this page' }).click(),
+  ])
+  const path = testInfo.outputPath(file.suggestedFilename())
+  await file.saveAs(path)
+  const saved = JSON.parse(readFileSync(path, 'utf8')) as {
+    elements: { type: string }[]
+  }
+  expect(saved.elements.map((e) => e.type)).toEqual(['rectangle'])
+
+  // Space is freed: the next change saves everything that was waiting.
+  await page.evaluate(() => {
+    const pages = window.__wb.db.pages as unknown as Record<string, unknown>
+    pages.update = pages.realUpdate
+  })
+  await drawShape(page, 'o', 400, 150)
+  await page.getByLabel('Notes (Markdown)').fill('remember this too')
+  await waitForSave(page)
+  await expect(banner).toHaveCount(0)
+  const record = await pageRecord(page, 'Untitled')
+  expect(
+    (record?.canvas.elements as { type: string }[]).map((e) => e.type).sort(),
+  ).toEqual(['ellipse', 'rectangle'])
+  expect(record?.notesMarkdown).toBe('remember this too')
+  expect((await sceneElements(page)).length).toBe(2)
 })

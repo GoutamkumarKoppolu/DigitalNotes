@@ -42,6 +42,25 @@ const noFontCdn = (): Plugin => ({
   },
 })
 
+/** Self-host OCR (F-MD-07): Tesseract worker, its WebAssembly cores and English data. */
+const OCR_FILES: [string, string][] = [
+  ['node_modules/tesseract.js/dist/worker.min.js', 'public/ocr/worker.min.js'],
+  ...['lstm', 'simd-lstm', 'relaxedsimd-lstm'].map((v): [string, string] => [
+    `node_modules/tesseract.js-core/tesseract-core-${v}.wasm.js`,
+    `public/ocr/core/tesseract-core-${v}.wasm.js`,
+  ]),
+  [
+    'node_modules/@tesseract.js-data/eng/4.0.0/eng.traineddata.gz',
+    'public/ocr/lang/eng.traineddata.gz',
+  ],
+]
+const ocrAssets = (): Plugin => ({
+  name: 'ocr-assets',
+  buildStart() {
+    for (const [from, to] of OCR_FILES) if (!existsSync(to)) cpSync(from, to)
+  },
+})
+
 /** Emit sw.js with this build's files precached (F-PR-04). Fonts are cached on first use. */
 const serviceWorker = (): Plugin => ({
   name: 'service-worker',
@@ -71,15 +90,18 @@ export default defineConfig(({ mode }) => {
   // The GitHub mock and test hooks must never reach a production build (config doc §9).
   const mockRequested =
     mode === 'e2e' || process.env.VITE_E2E_MOCK_GITHUB === 'true'
-  if (
-    mockRequested &&
-    process.env.NODE_ENV === 'production' &&
-    process.env.CF_PAGES_BRANCH === 'main'
-  )
-    throw new Error('E2E/mock builds are not allowed for production deploys')
+  // Stricter than config doc §9 (main only): preview deploys are public URLs too.
+  if (mockRequested && process.env.CF_PAGES)
+    throw new Error('E2E/mock builds are not allowed on Cloudflare Pages')
 
   return {
-    plugins: [react(), noFontCdn(), excalidrawFonts(), serviceWorker()],
+    plugins: [
+      react(),
+      noFontCdn(),
+      excalidrawFonts(),
+      ocrAssets(),
+      serviceWorker(),
+    ],
     build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
     test: {
       environment: 'jsdom',
@@ -95,6 +117,9 @@ export default defineConfig(({ mode }) => {
           'src/lib/**',
           'src/storage/**',
           'src/features/io/zip.ts',
+          'src/features/io/pdf.ts',
+          'src/features/search/**',
+          'src/features/canvas/layout.ts',
           'src/features/github/**',
           'server/**',
         ],

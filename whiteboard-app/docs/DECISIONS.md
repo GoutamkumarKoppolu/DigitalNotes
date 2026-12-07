@@ -2,6 +2,43 @@
 
 Newest first. Format: date · decision · why.
 
+## 2026-12-04 · Phase 5 (hardening) implementation decisions
+- **Secret warning (SEC-18)** checks notes and live canvas text against a short list of well-known token shapes: AWS key ids, GitHub tokens and fine-grained PATs, `sk-` API keys, Slack, Google API keys, and PEM private keys. It is a warning in the sync preview, listing the pages; the user can cancel or push. It is deliberately not a full secret scanner.
+- **Storage full (NF-05):** a failed save no longer throws. The save indicator shows "Not saved", the scene and notes stay in memory, and the next change retries. A banner offers "Download this page" (an `.excalidraw` from the in-memory scene, so nothing unsaved is lost), "Export workspace (.zip)" and "Save to GitHub". The last two read stored data, and the banner says so.
+- **Privacy page** is a dialog with the spec §12 text, opened from the welcome screen, More → Privacy and the palette. Its source link comes from `VITE_SOURCE_URL` (default: this GitHub repo).
+- **SEC-T01 / SEC-T16:** `docs/github-app-permissions.json` records the GitHub App settings. `npm run check:ci` (part of `verify`) fails when a workflow `uses:` line is not pinned to a 40-hex SHA, or when the manifest asks for more than Contents RW + Metadata R.
+- **No-server PAT mode (F-GH-14)** is open decision D5, so it is not built.
+- **User README and CONTRIBUTING** are at the repo root, where GitHub shows them.
+- **Security review fixes (spec §11):**
+  - **Public-repo check (SEC-14)** now runs in the sync plan, not only when a repo is picked. It reads `GET /repos/{o}/{r}` fresh each time.
+  - **Revoke failures (SEC-15):** logout returns `502 {error: "revoke_failed"}` (cookie still cleared) when GitHub doesn't confirm the revoke. A 404 counts as revoked, because the grant is already gone.
+  - **Tree reads (SEC-03, SEC-08):** `readTree` always walks level by level (never `?recursive=1`), entering only `.whiteboard/` and `workspaces/`. It refuses before downloading when a file or the total exceeds `ZIP_LIMITS`.
+  - **Token refresh:** concurrent `getToken` calls share one refresh.
+  - **Markdown images:** an image in Markdown notes renders as `[image: alt] (url)` text unless it is `data:` or `blob:`.
+  - **Mock builds:** the mock-build guard now fails on any Cloudflare Pages build (`CF_PAGES`), stricter than config doc §9's main-only rule, because preview deploys are public too.
+- **Storage-full banner** follows a sticky `saveFailed` flag in the store. A failed save sets it, and only a successful save clears it. Retries pass through "saving", and a banner tied to the live save state disappeared under the user's click.
+- **Slides jump, not glide:** presentation fits each slide without animation. An easing scroll still running when Esc was pressed overwrote the restored view (flaky P2-08 under load).
+- **Presentation and full screen:** a presentation also ends on `fullscreenchange` to non-full-screen, because browsers consume Esc to leave full screen without passing the key to the page.
+
+## 2026-12-04 · Phase 4 (history and presentation) implementation decisions
+- **Page links (F-WS-05)** are stored on the element as the app-relative URL `/?page=<uuid>`. Excalidraw treats it as a local link, and our `onLinkOpen` opens the page in place. Saving records them in `page.json` `links`. Imports keep links only if they are http(s) or this exact page-link form. Backlinks are shown above the notes. As in Excalidraw generally, the link icon works on unselected shapes.
+- **Laser pointer (F-CV-09)** is Excalidraw's own (K, or the palette). Its strokes are not scene elements, so they are never saved (tested).
+- **Presentation (F-PR-01)**: frames sorted by name with numeric collation; zen and view mode; sidebar, toolbar and notes hidden; full screen requested where allowed. Each slide is refitted once the layout settles. Esc restores the exact previous scroll and zoom.
+- **History (F-GH-12)** uses the allowlisted `GET /repos/{o}/{r}/commits?path=workspaces/...` and reads a page at a commit via its tree and blobs. Previews and comparisons render as SVG inside `<img>`, so nothing from a remote file can run. Restore is local only; the next sync shows it as a change (P3-09).
+- **Visual diff (F-GH-13)** compares element by element, ignoring bookkeeping fields (version, nonce, seed, index, updated). It treats `null`, a missing field and `[]` as equal, because Excalidraw writes them interchangeably. Only-position changes count as moved; anything else counts as edited.
+- **Testing:** locally, Playwright-Firefox runs the NF-04 smoke set plus security and privacy specs. CI (Linux) runs the full suite on Firefox. On Windows, Firefox contexts hang under the full suite (DECISIONS: E2E). WebKit runs offline tests too, now that it is served over HTTP. Local workers went 4 → 3.
+
+## 2026-12-04 · Phase 3 (productivity) implementation decisions
+- **Mermaid (F-DG-03)** uses Excalidraw's built-in Mermaid → diagram dialog (its `ttd` dialog in Mermaid-only mode); no extra dependency. Excalidraw renders the preview once Mermaid has loaded; "Insert" before that inserts nothing (its behaviour).
+- **Auto-layout (F-DG-04)** uses `@dagrejs/dagre` (MIT), because `elkjs` is EPL-2.0/GPL. Groups move as one, labels follow their containers, and connectors keep their bindings and are re-routed straight. Changes are applied with Excalidraw's `newElementWith`, so versions bump: a plain object copy is invisible to Excalidraw's undo history and to our autosave (found by P2-05).
+- **Crop (F-MD-04)** is Excalidraw 0.18's native image crop (double-click an image). **Annotations (F-MD-05)** are a new "Annotations" shape category: numbered callouts 1–9, a highlight box, a pointer arrow.
+- **Redaction (F-MD-06)** paints over the region in the stored image, re-encodes it as a new asset, points the element at it, removes the old image's OCR text (it may contain what was hidden), saves, and deletes the original asset. Undo history is cleared at that moment, which is stricter than spec P1-09 ("undo allowed only before save"): with ~0.4 s autosave there is no useful window, and undo would otherwise point at deleted pixels. The UI says it is permanent.
+- **OCR (F-MD-07)** uses `tesseract.js` (Apache-2.0) with `@tesseract.js-data/eng` (MIT). Its worker, three WebAssembly cores (~12 MB) and English data (~11 MB) are copied to `/ocr` at build and passed as explicit paths, so it never touches its CDN. Its default CDN strings stay in the bundle, allowlisted in `scan-dist` and blocked by the CSP. OCR runs automatically for newly added images, in a queue with progress and Cancel (EC-08). The service worker caches the OCR files on first use rather than precaching ~23 MB.
+- **PDF export (F-IO-04)** uses a ~60-line PDF writer (one JPEG per page, page sized to the image), not a library. Empty pages are skipped. There is no text layer.
+- **Command palette (F-PR-02)** takes **Ctrl/Cmd+K**, which in Excalidraw is "add link to element"; that remains available from Excalidraw's context menu. Every built-in shape is a palette command ("Insert Load balancer (System design)").
+- **Tags (F-WS-04)** are lowercase, `#`-less, at most 20 per page. Filtering hides rows rather than reordering, and drag-reorder is off while a filter is active.
+- **Bug fix (data loss):** an edit made within the 0.4 s autosave window before switching pages was lost. On unmount, the canvas read the scene back from Excalidraw after Excalidraw had torn it down. It now saves from the latest `onChange` snapshot (`tests/e2e/autosave.spec.ts`).
+
 ## 2026-12-04 · Phase 2 (GitHub sync) implementation decisions
 **Auth**
 - **PKCE (S256) is used.** GitHub added PKCE support for GitHub Apps in July 2025 (github.blog changelog 2025-07-14).
