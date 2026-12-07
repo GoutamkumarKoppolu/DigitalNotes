@@ -85,12 +85,17 @@ test('P2-08 present from frames in order; Esc returns to the previous view', asy
   await expect(bar).toContainText('Slide 1 / 3 · 1 Context')
   const near = async (name: string) => {
     const c = await centerOf(name)
+    let last = ''
     await expect
       .poll(async () => {
         const v = await viewCenter(page)
+        last = JSON.stringify({ view: v, frame: c })
         return Math.hypot(v.x - c.x, v.y - c.y) < 60
       })
       .toBe(true)
+      .catch((e: unknown) => {
+        throw new Error(`view not centred on "${name}": ${last}`, { cause: e })
+      })
   }
   await near('1 Context')
   await page.keyboard.press('ArrowRight')
