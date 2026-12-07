@@ -20,7 +20,7 @@ interface State {
   /** NF-05: set by a failed save, cleared only by a successful one (retries pass through 'saving'). */
   saveFailed: boolean
   notice?: { kind: 'info' | 'error'; text: string }
-  /** Which GitHub dialog to reopen after returning from GitHub's login page. */
+  /** Which GitHub dialog to reopen after returning from GitHub's login or repo-access page. */
   pendingGitHub?: 'sync' | 'open'
   /** From an "Open in InkVault" link in a synced repo's README: what to open. */
   openTarget?: OpenTarget
@@ -98,10 +98,13 @@ export const useApp = create<State>((set, get) => ({
       history.replaceState(null, '', location.pathname)
       set({ openTarget: target, pendingGitHub: 'open' })
     }
-    // Back from GitHub's login page? Only then is any GitHub code loaded (spec §3 principle 8).
-    if (new URLSearchParams(location.search).has('github')) {
-      const { handleAuthRedirect } = await import('../features/github/auth')
-      const result = await handleAuthRedirect()
+    // Back from GitHub's login or repo-access page? Only then is any GitHub code loaded
+    // (spec §3 principle 8).
+    const params = new URLSearchParams(location.search)
+    if (params.has('github') || params.has('installation_id')) {
+      const auth = await import('../features/github/auth')
+      const access = auth.handleAccessRedirect()
+      const result = access ? 'connected' : await auth.handleAuthRedirect()
       const pending = await setting<'sync' | 'open'>('githubPending')
       await db.settings.delete('githubPending')
       if (result === 'connected') {
@@ -109,7 +112,9 @@ export const useApp = create<State>((set, get) => ({
           pending === 'open'
             ? await setting<OpenTarget>('openTarget')
             : undefined
-        set({ pendingGitHub: pending ?? 'sync', openTarget: saved })
+        // An install started on GitHub itself has nothing to reopen.
+        if (pending || !access)
+          set({ pendingGitHub: pending ?? 'sync', openTarget: saved })
       } else
         get().notify(
           "GitHub didn't connect. Nothing changed; you can try again.",

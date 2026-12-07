@@ -158,6 +158,18 @@ Newest first. Format: date · decision · why.
 ## 2026-12-03 · E2E preview served over HTTPS
 - WebKit applies the CSP's `upgrade-insecure-requests` even on `http://localhost`, so it rewrote the app's own script URLs to `https://`, which broke the page. Rather than weaken the production CSP, `npm run preview` runs `wrangler pages dev --local-protocol https`, and Playwright uses `https://localhost:8788` with `ignoreHTTPSErrors` (Wrangler's self-signed certificate). Tests now run under the same scheme as production.
 
+## 2026-12-07 · Giving repo access returns to the app by itself (human request)
+- **Problem:** "Manage repo access" and "Create new repo" opened GitHub in new tabs. After creating a repo or picking repos there, the user had to go back to the old tab and click Refresh.
+- **Not possible:** showing GitHub in an iframe. GitHub sends `X-Frame-Options: deny` (anti-clickjacking).
+- **Decision:**
+  - **Give InkVault access** opens GitHub's repo-access page in the same tab. The GitHub App's **Setup URL** with **Redirect on update** sends the user back. GitHub documents that an update includes adding or removing a repo. The dialog that sent them reopens.
+  - If exactly one usable repo was added, it goes straight to the push preview. The app still never pushes without a click.
+  - "Create new repo" still opens a new tab, because GitHub does not redirect after creating a repo. It now opens GitHub's form filled in (`name`, `visibility=private`, `owner=@me`).
+  - Coming back to the tab refreshes the repo list (window `focus`). The Refresh button is removed.
+- **Security:** The `installation_id` GitHub adds is forgeable (GitHub docs), so it is only stripped from the URL and never used. Repos always come from the API with the user's token. No new network destinations.
+- **Settings change:** "Request user authorization (OAuth) during installation" is now **Off**. With it on, GitHub locks the Setup URL and sends installs to the login callback without our `state`. The callback rightly refuses that (AUTH-02), so the user saw "GitHub didn't connect".
+- **Skipped:** creating repos from the app. That needs the GitHub "Administration" permission, which is too broad (spec §11 least privilege).
+
 ## 2026-12-07 · Community libraries, cloud-services shapes and a Mermaid cheat sheet (human request)
 - **Problem:** The Library panel's "Browse libraries" opened libraries.excalidraw.com in a new tab. Its "add to app" step makes Excalidraw download the library from that site. That host is not allowed (spec §0.2 rule 2, CSP `connect-src`), so adding a library could never work.
 - **Decision: bundle the libraries.** Libraries from `excalidraw/excalidraw-libraries` (MIT) are copied, at a pinned commit, to `public/libraries/` by `npm run libraries` (dev-time only). The app fetches them from its own origin, one file at a time, only when the user adds one. "Browse libraries" now opens our **Community libraries** window instead of the external site. Each card shows a "Community" badge and the library's authors. They are not precached for offline use; an added library is saved with the user's library.

@@ -89,7 +89,7 @@ test('GH-02 / GH-03 the picker lists only granted repos, with privacy and safety
   ).toBeDisabled()
 })
 
-test('GH-04 "Create new repo" opens GitHub in a new tab and never creates repos itself', async ({
+test('GH-04 "Create new repo" opens the GitHub new-repo form (filled in, private) in a new tab and never creates repos itself', async ({
   page,
   context,
   github,
@@ -104,7 +104,13 @@ test('GH-04 "Create new repo" opens GitHub in a new tab and never creates repos 
     ),
     dialog(page).getByRole('link', { name: 'Create new repo' }).click(),
   ])
-  expect(opened.url()).toBe('https://github.com/new')
+  const url = new URL(opened.url())
+  expect(url.origin + url.pathname).toBe('https://github.com/new')
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    name: 'inkvault-boards',
+    visibility: 'private',
+    owner: '@me',
+  })
   expect(opened.isNavigationRequest()).toBe(true) // the user's new tab, not an app request
   expect(
     github.requests.filter(
