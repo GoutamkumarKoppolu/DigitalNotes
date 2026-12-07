@@ -138,10 +138,13 @@ test('P2-01 flowchart connectors stay attached when a shape moves', async ({
   await page.mouse.move(c.x + 200, c.y, { steps: 5 })
   await page.mouse.up()
 
-  const after = await sceneElements(page)
+  // Excalidraw applies the last pointer moves on the next frames; wait for the drag to land.
   const fraudBefore = before.find((e) => e.id === fraudId)
-  const fraudAfter = after.find((e) => e.id === fraudId)
-  expect((fraudAfter?.x ?? 0) - (fraudBefore?.x ?? 0)).toBeGreaterThan(100)
+  const movedBy = async () =>
+    ((await sceneElements(page)).find((e) => e.id === fraudId)?.x ?? 0) -
+    (fraudBefore?.x ?? 0)
+  await expect.poll(movedBy).toBeGreaterThan(100)
+  const after = await sceneElements(page)
   for (const a of arrowsToFraud) {
     const moved = after.find((e) => e.id === a.id)
     expect(moved?.startBinding).toBe(a.startBinding)

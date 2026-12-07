@@ -55,8 +55,17 @@ export function Presentation({
       })
     fit()
     // Entering presentation hides the sidebar and toolbar, so the canvas grows: fit again.
-    const again = setTimeout(fit, 250)
-    return () => clearTimeout(again)
+    // Full screen (and any window resize) changes the size later: refit then too.
+    let again = setTimeout(fit, 250)
+    const onResize = () => {
+      clearTimeout(again)
+      again = setTimeout(fit, 100) // after Excalidraw has picked up the new size
+    }
+    window.addEventListener('resize', onResize)
+    return () => {
+      clearTimeout(again)
+      window.removeEventListener('resize', onResize)
+    }
   }, [api, frames, index])
 
   useEffect(() => {
