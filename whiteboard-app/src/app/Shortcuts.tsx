@@ -11,7 +11,7 @@ const GUIDE: [string, string][] = [
   ],
   [
     'Ready-made shapes',
-    'Library (top right of the board) has flowchart, system-design and cloud shapes, with AWS, Azure and Google Cloud names. Click one to add it. Browse libraries adds free system-design and flowchart sets.',
+    'Shapes (top right of the board, next to Library) lists every shape by name, grouped: flowchart, networking, compute, databases, messaging, cloud (with AWS, Azure and Google Cloud names) and more. Click one or drag it onto the board. Library keeps your own shapes; Browse libraries there adds free system-design and flowchart sets.',
   ],
   [
     'Mermaid diagrams',

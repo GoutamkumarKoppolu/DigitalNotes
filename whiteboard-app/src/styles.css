@@ -1284,6 +1284,7 @@ a.button:hover {
 }
 .modal:has(.repo-paths) {
   width: min(680px, 94vw);
+}
 
 /* ---------- community libraries & Mermaid cheat sheet ---------- */
 .library-grid,

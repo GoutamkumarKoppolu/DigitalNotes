@@ -191,3 +191,13 @@ Newest first. Format: date · decision · why.
 - **Mermaid cheat sheet:** examples checked in the browser. Only flowcharts and sequence diagrams become editable shapes with Excalidraw 0.18 (`@excalidraw/mermaid-to-excalidraw` 2.2.2 with Mermaid 11). Class, ER and state diagrams fail its conversion (for example "DOM Node with id classId-… not found"), as do flowcharts with subgraphs, and come in as a picture. Excalidraw's own dialog text says class diagrams work, but they do not. The cheat sheet says so, and lists class, ER, state, pie, Gantt, mind map and timeline under "come in as a picture". It also has the flowchart shape, connection and direction syntax.
   - **Try it** opens Excalidraw's Mermaid dialog with the example filled in, through its `mermaid-to-excalidraw` localStorage key. That is an internal of Excalidraw 0.18; the E2E test inserts every example and fails if it changes.
 - **Size:** 4.9 MB of library files in the repo and on Pages. Each user downloads only what they add.
+
+## 2026-12-07 · Shapes tab: built-in shapes with names, grouped (human request)
+- **Problem:** Excalidraw's Library panel shows items as unnamed thumbnails, in only two sections ("Personal" and "Excalidraw Library"). Built-in shapes were hard to tell apart.
+- **Decision:** a **Shapes** tab is added to the board's default sidebar (Excalidraw's `DefaultSidebar.TabTriggers` and `Sidebar.Tab`).
+  - Every built-in shape is shown with a preview and its name.
+  - The sections are Flowchart, Clients & devices, Networking & edge, Compute & services, Databases & storage, Messaging & events, Integrations, Observability, UML, ER diagrams, Annotations, and Cloud services. The AWS, Azure and Google Cloud name sets start collapsed.
+  - A search box covers every section.
+  - Click adds a shape. Dragging uses Excalidraw's own library drag data (`application/vnd.excalidrawlib+json`), so the drop works like the Library panel.
+- **Library tab:** it now holds only the user's own items and added community libraries.
+- **Unchanged:** shape ids and catalogue names (`shapes.ts`), so saved boards and the command palette are unaffected. The grouping is display-only (`shapeSections.ts`); a unit test checks every shape appears exactly once.

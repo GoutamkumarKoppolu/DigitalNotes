@@ -1,4 +1,10 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+
+// The catalogue module imports Excalidraw (for building shapes in the browser); names are all
+// this test needs.
+vi.mock('@excalidraw/excalidraw', () => ({
+  convertToExcalidrawElements: () => [],
+}))
 import {
   panelSections,
   SECTIONS,
