@@ -1014,6 +1014,235 @@ const annotations: Shape[] = [
   },
 ]
 
+// Cloud services (human request, DECISIONS 2026-12-07): our own generic drawings, never vendor
+// icons (D3). Each service comes with a generic name and with the AWS, Azure and Google Cloud
+// product names as plain text, which is how people label architecture diagrams anyway.
+const TILE_W = 200
+/** A service tile: a small glyph drawn in a 60×40 box at the top, the name underneath. */
+const tile = (glyph: S[], label: string, bg: string): S[] => [
+  rect(0, 0, TILE_W, 100, { bg, rounded: true }),
+  ...shift(glyph, TILE_W / 2 - 30, 12),
+  text(TILE_W / 2, 78, label, 14),
+]
+const G = {
+  vm: [rect(8, 0, 44, 28), line([30, 28], [30, 36]), line([18, 38], [42, 38])],
+  fn: [text(30, 20, 'λ', 30)],
+  container: [
+    rect(6, 4, 48, 32),
+    ...[18, 30, 42].map((x) => line([x, 4], [x, 36])),
+  ],
+  cluster: [
+    rect(0, 0, 60, 40, { dashed: true, rounded: true }),
+    ...[6, 23, 40].map((x) => rect(x, 12, 14, 16, { bg: C.none })),
+  ],
+  bucket: [
+    poly([
+      [8, 4],
+      [52, 4],
+      [46, 38],
+      [14, 38],
+    ]),
+    ellipse(8, 0, 44, 10),
+  ],
+  sql: shift(cylinder(40, 40, '', C.none).slice(0, 2), 10, 0),
+  nosql: [
+    ...shift(cylinder(40, 40, '', C.none).slice(0, 2), 10, 0),
+    text(30, 26, '{ }', 12),
+  ],
+  cache: [text(30, 20, '⚡', 26)],
+  queue: [
+    rect(0, 10, 60, 22),
+    ...[12, 24, 36, 48].map((x) => line([x, 10], [x, 32])),
+  ],
+  pubsub: [
+    ellipse(0, 12, 16, 16, { bg: C.ink }),
+    ...[4, 20, 36].map((y) => line([16, 20], [60, y])),
+  ],
+  cdn: shift(cloud(60, 40, '', C.none).slice(0, 1), 0, 0),
+  dns: [
+    ellipse(10, 0, 40, 40),
+    ellipse(22, 0, 16, 40),
+    line([10, 20], [50, 20]),
+  ],
+  lb: [
+    ellipse(0, 8, 30, 24),
+    ...[4, 20, 36].map((y) => line([30, 20], [60, y])),
+  ],
+  gateway: [
+    poly([
+      [12, 0],
+      [48, 0],
+      [60, 20],
+      [48, 40],
+      [12, 40],
+      [0, 20],
+    ]),
+  ],
+  identity: [
+    ellipse(22, 0, 16, 16),
+    poly(arc(30, 40, 18, 18, 180, 360, 8), { open: true }),
+  ],
+  secret: [
+    rect(14, 18, 32, 22),
+    poly(arc(30, 18, 10, 12, 180, 360, 8), { open: true }),
+  ],
+  monitor: [rect(0, 0, 60, 40), line([6, 32], [20, 20], [32, 26], [52, 8])],
+  registry: [rect(14, 0, 32, 12), rect(14, 14, 32, 12), rect(14, 28, 32, 12)],
+  warehouse: shift(cylinder(60, 40, '', C.none).slice(0, 2), 0, 0),
+  vnet: [
+    rect(0, 0, 60, 40, { dashed: true, rounded: true }),
+    ...[12, 30, 48].map((x) => ellipse(x - 5, 15, 10, 10, { bg: C.ink })),
+  ],
+} satisfies Record<string, S[]>
+
+/** [glyph, colour, generic name, AWS, Azure, Google Cloud] */
+const CLOUD: [S[], string, string, string, string, string][] = [
+  [
+    G.vm,
+    C.blue,
+    'Virtual machine',
+    'Amazon EC2',
+    'Azure Virtual Machines',
+    'Compute Engine',
+  ],
+  [
+    G.fn,
+    C.orange,
+    'Serverless function',
+    'AWS Lambda',
+    'Azure Functions',
+    'Cloud Run functions',
+  ],
+  [
+    G.container,
+    C.cyan,
+    'Containers',
+    'Amazon ECS',
+    'Azure Container Apps',
+    'Cloud Run',
+  ],
+  [
+    G.cluster,
+    C.cyan,
+    'Kubernetes cluster',
+    'Amazon EKS',
+    'Azure Kubernetes Service',
+    'Google Kubernetes Engine',
+  ],
+  [
+    G.registry,
+    C.cyan,
+    'Container registry',
+    'Amazon ECR',
+    'Azure Container Registry',
+    'Artifact Registry',
+  ],
+  [
+    G.bucket,
+    C.orange,
+    'Object storage',
+    'Amazon S3',
+    'Azure Blob Storage',
+    'Cloud Storage',
+  ],
+  [
+    G.sql,
+    C.teal,
+    'Managed SQL database',
+    'Amazon RDS',
+    'Azure SQL Database',
+    'Cloud SQL',
+  ],
+  [
+    G.nosql,
+    C.green,
+    'NoSQL database',
+    'Amazon DynamoDB',
+    'Azure Cosmos DB',
+    'Firestore',
+  ],
+  [
+    G.cache,
+    C.red,
+    'Cache',
+    'Amazon ElastiCache',
+    'Azure Cache for Redis',
+    'Memorystore',
+  ],
+  [
+    G.warehouse,
+    C.violet,
+    'Data warehouse',
+    'Amazon Redshift',
+    'Azure Synapse Analytics',
+    'BigQuery',
+  ],
+  [
+    G.queue,
+    C.pink,
+    'Message queue',
+    'Amazon SQS',
+    'Azure Service Bus',
+    'Cloud Tasks',
+  ],
+  [G.pubsub, C.pink, 'Pub/sub', 'Amazon SNS', 'Azure Event Grid', 'Pub/Sub'],
+  [
+    G.lb,
+    C.violet,
+    'Load balancer',
+    'Elastic Load Balancing',
+    'Azure Load Balancer',
+    'Cloud Load Balancing',
+  ],
+  [
+    G.gateway,
+    C.violet,
+    'API gateway',
+    'Amazon API Gateway',
+    'Azure API Management',
+    'API Gateway',
+  ],
+  [G.cdn, C.cyan, 'CDN', 'Amazon CloudFront', 'Azure Front Door', 'Cloud CDN'],
+  [G.dns, C.violet, 'DNS', 'Amazon Route 53', 'Azure DNS', 'Cloud DNS'],
+  [
+    G.vnet,
+    C.gray,
+    'Virtual network',
+    'Amazon VPC',
+    'Azure Virtual Network',
+    'VPC network',
+  ],
+  [
+    G.identity,
+    C.yellow,
+    'Identity & access',
+    'AWS IAM',
+    'Microsoft Entra ID',
+    'Cloud IAM',
+  ],
+  [
+    G.secret,
+    C.yellow,
+    'Secrets',
+    'AWS Secrets Manager',
+    'Azure Key Vault',
+    'Secret Manager',
+  ],
+  [
+    G.monitor,
+    C.green,
+    'Monitoring',
+    'Amazon CloudWatch',
+    'Azure Monitor',
+    'Cloud Monitoring',
+  ],
+]
+const cloudSet = (column: 2 | 3 | 4 | 5): Shape[] =>
+  CLOUD.map((row) => ({
+    name: row[column],
+    build: () => tile(row[0], row[column], row[1]),
+  }))
+
 export const SHAPE_CATEGORIES: Record<string, Shape[]> = {
   Flowchart: flowchart,
   'System design': systemDesign,
@@ -1021,6 +1250,10 @@ export const SHAPE_CATEGORIES: Record<string, Shape[]> = {
   'ER / database': er,
   Network: network,
   Annotations: annotations,
+  'Cloud services': cloudSet(2),
+  'Cloud – AWS': cloudSet(3),
+  'Cloud – Azure': cloudSet(4),
+  'Cloud – Google Cloud': cloudSet(5),
 }
 
 /** Convert a shape to positioned, grouped Excalidraw elements. Needs a browser (text measuring). */

@@ -50,6 +50,7 @@ interface Props {
   onFiles: (files: File[]) => void
   onTemplates?: () => void
   onHelp?: () => void
+  onLibraries?: () => void
 }
 
 export default function Canvas({
@@ -60,6 +61,7 @@ export default function Canvas({
   onFiles,
   onTemplates,
   onHelp,
+  onLibraries,
 }: Props) {
   const imageInput = useRef<HTMLInputElement>(null)
   const theme = useApp((s) => s.theme)
@@ -161,6 +163,26 @@ export default function Canvas({
       void flush()
     }
   }, [flush])
+
+  // The Library panel's "Browse libraries" opens our bundled community libraries instead of
+  // libraries.excalidraw.com, whose "add" step downloads from a host the app may not contact.
+  // shortcut: relies on Excalidraw 0.18's class name; the community-libraries E2E test fails if
+  // an upgrade renames it.
+  useEffect(() => {
+    if (!onLibraries) return
+    const onClick = (e: MouseEvent) => {
+      if (
+        !(e.target instanceof Element) ||
+        !e.target.closest('.library-menu-browse-button')
+      )
+        return
+      e.preventDefault()
+      e.stopPropagation()
+      onLibraries()
+    }
+    document.addEventListener('click', onClick, true)
+    return () => document.removeEventListener('click', onClick, true)
+  }, [onLibraries])
 
   // Pasted images go through our pipeline, never Excalidraw's (keeps EXIF out of memory and exports).
   useEffect(() => {
