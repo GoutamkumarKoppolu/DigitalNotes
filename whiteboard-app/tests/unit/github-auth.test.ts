@@ -3,6 +3,7 @@ import {
   connect,
   disconnect,
   getToken,
+  authErrorMessage,
   handleAccessRedirect,
   handleAuthRedirect,
   INSTALL_URL,
@@ -49,7 +50,9 @@ test('the redirect back from GitHub is recorded and removed from the URL', async
   expect(await isConnected()).toBe(true)
 
   history.replaceState(null, '', '/?github=error&reason=state')
-  expect(await handleAuthRedirect()).toBe('error')
+  expect(await handleAuthRedirect()).toEqual({
+    error: expect.stringContaining('took too long') as string,
+  })
   expect(location.search).toBe('')
   expect(await handleAuthRedirect()).toBeNull()
 })
@@ -62,6 +65,17 @@ test("back from GitHub's repo-access page: the URL is cleaned and the forgeable 
   expect(await db.settings.toArray()).toEqual([]) // nothing stored, still not connected
   expect(await isConnected()).toBe(false)
   expect(handleAccessRedirect()).toBe(false)
+})
+
+test('each sign-in failure gets its own explanation', () => {
+  expect(authErrorMessage('denied')).toContain('cancelled on GitHub')
+  expect(authErrorMessage('network')).toContain("couldn't be reached")
+  expect(authErrorMessage('exchange')).toContain('refused')
+  expect(authErrorMessage('config')).toContain('settings are incomplete')
+  expect(authErrorMessage('something-new')).toBe(
+    "GitHub didn't connect. Nothing changed; you can try again.",
+  )
+  expect(authErrorMessage(null)).toContain('try again')
 })
 
 test('GH-01: token fetched once, kept in memory only, refreshed when forced or near expiry', async () => {

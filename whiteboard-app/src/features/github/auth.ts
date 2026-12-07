@@ -21,13 +21,31 @@ export const isConnected = async () =>
 const setConnected = (value: boolean) =>
   db.settings.put({ key: CONNECTED, value })
 
+/** What to tell the user for each failure reason /api/auth/callback reports (server/auth.ts). */
+const AUTH_ERRORS: Record<string, string> = {
+  state:
+    "GitHub didn't connect: the sign-in took too long or was started in another tab. Click Connect GitHub again.",
+  denied:
+    "GitHub didn't connect: the request was cancelled on GitHub. Click Connect GitHub to try again.",
+  network:
+    "GitHub didn't connect: GitHub couldn't be reached. Check your connection and try again.",
+  exchange:
+    "GitHub didn't connect: GitHub refused the sign-in. Click Connect GitHub to try again.",
+  config:
+    "GitHub didn't connect: this site's GitHub settings are incomplete. If you run this site, check its GitHub App ID and secret.",
+}
+export const authErrorMessage = (reason: string | null) =>
+  AUTH_ERRORS[reason ?? ''] ??
+  "GitHub didn't connect. Nothing changed; you can try again."
+
 /** Handle the redirect back from /api/auth/callback, then clean the URL. */
 export async function handleAuthRedirect(): Promise<
-  'connected' | 'error' | null
+  'connected' | { error: string } | null
 > {
   const url = new URL(location.href)
   const result = url.searchParams.get('github')
   if (!result) return null
+  const reason = url.searchParams.get('reason')
   url.searchParams.delete('github')
   url.searchParams.delete('reason')
   history.replaceState(null, '', url.pathname + url.search + url.hash)
@@ -35,7 +53,7 @@ export async function handleAuthRedirect(): Promise<
     await setConnected(true)
     return 'connected'
   }
-  return 'error'
+  return { error: authErrorMessage(reason) }
 }
 
 export const connect = () => location.assign('/api/auth/login')

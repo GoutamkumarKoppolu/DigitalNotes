@@ -169,3 +169,13 @@ Newest first. Format: date · decision · why.
 - **Security:** The `installation_id` GitHub adds is forgeable (GitHub docs), so it is only stripped from the URL and never used. Repos always come from the API with the user's token. No new network destinations.
 - **Settings change:** "Request user authorization (OAuth) during installation" is now **Off**. With it on, GitHub locks the Setup URL and sends installs to the login callback without our `state`. The callback rightly refuses that (AUTH-02), so the user saw "GitHub didn't connect".
 - **Skipped:** creating repos from the app. That needs the GitHub "Administration" permission, which is too broad (spec §11 least privilege).
+
+## 2026-12-07 · Repo-access return works with either GitHub App setting; clearer sign-in errors (human report)
+- **Report:** after giving repo access, the user saw "GitHub didn't connect".
+  - Cause: while "Request user authorization (OAuth) during installation" is still on, GitHub sends the user to `/api/auth/callback` (with `code`, `installation_id` and `setup_action`) instead of the Setup URL.
+  - There is no `state` of ours, so the callback correctly refused it (AUTH-02).
+- **Decision:** when the state check fails but the request carries a numeric `installation_id` and `setup_action` of `install` or `update`, the callback redirects to `/?installation_id=…&setup_action=…`. The app's normal return handling then reopens the dialog.
+  - **The code is never exchanged.** No login was started, so the state, PKCE and secret checks are unchanged, and no token is created.
+  - Only those two validated values are passed on. Turning the GitHub App option off (config doc) is still recommended.
+- **Errors:** the toast now says which failure happened (took too long or another tab, cancelled, GitHub unreachable, GitHub refused, or the site's GitHub settings incomplete). Before, there was one generic message.
+- **Guidance:** the Save dialog's repo step shows two guides, "Use a repo you already have" and "Create a new repo". The second ticks off its steps: the GitHub tab opened, then you came back to this tab. The Connect step lists what happens next.

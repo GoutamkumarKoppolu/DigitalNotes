@@ -117,6 +117,20 @@ test('GH-04 "Create new repo" opens the GitHub new-repo form (filled in, private
       (r) => r.method === 'POST' && /\/(user|orgs\/[^/]+)\/repos/.test(r.path),
     ),
   ).toEqual([])
+
+  // The guide says what to do next, and ticks off steps as the user goes.
+  const newRepo = dialog(page).getByRole('region', {
+    name: 'Create a new repo',
+  })
+  await expect(newRepo.locator('li.done')).toHaveCount(1)
+  await expect(dialog(page).getByRole('status')).toContainText(
+    'come back to this tab',
+  )
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))) // back from GitHub's tab
+  await expect(newRepo.locator('li.done')).toHaveCount(2)
+  await expect(dialog(page).getByRole('status')).toContainText(
+    'Now click Give InkVault access',
+  )
 })
 
 test('GH-05 / GH-07 / P1-07 preview, push one commit, then "already up to date"', async ({

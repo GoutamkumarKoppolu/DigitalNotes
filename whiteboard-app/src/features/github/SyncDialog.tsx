@@ -400,7 +400,16 @@ function Body(p: BodyProps) {
   const { step } = p
   const [ack, setAck] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [returned, setReturned] = useState(false)
   const [choices, setChoices] = useState<Record<string, Choice>>({})
+
+  // "Create a new repo" guide: coming back to this tab after opening GitHub ticks step 2.
+  useEffect(() => {
+    if (!creating || returned) return
+    const onFocus = () => setReturned(true)
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [creating, returned])
 
   if (step.name === 'loading') return <p role="status">{step.text}</p>
 
@@ -447,6 +456,15 @@ function Body(p: BodyProps) {
           <strong>only the repos you choose</strong>, and writes only inside its
           own folders there.
         </p>
+        <p className="help-heading">What happens next</p>
+        <ol className="steps">
+          <li>GitHub asks you to sign in and approve {APP_NAME}.</li>
+          <li>You come back here by yourself.</li>
+          <li>
+            You choose a repo, or create one. Nothing is saved until you click{' '}
+            <strong>Push</strong>.
+          </li>
+        </ol>
         <div className="modal-actions">
           <button onClick={p.onClose}>Not now</button>
           <button className="primary" onClick={p.onConnect}>
@@ -492,41 +510,75 @@ function Body(p: BodyProps) {
             })}
           </ul>
         ) : (
-          <p>
-            No repos are shared with the app yet. Give it access to one, or
-            create a new repo first.
+          <p>The app can't see any of your repos yet. Follow one of these:</p>
+        )}
+        <p className="help-heading">
+          {step.repos.length ? 'Want a different repo?' : 'Choose a way'}
+        </p>
+        <div className="repo-paths">
+          <section className="repo-path" aria-labelledby="path-existing">
+            <h3 id="path-existing">Use a repo you already have</h3>
+            <ol className="steps">
+              <li>
+                Click <strong>Give {APP_NAME} access</strong>. GitHub opens in
+                this tab.
+              </li>
+              <li>
+                Choose <strong>Only select repositories</strong>, pick the repo,
+                and click <strong>Save</strong>.
+              </li>
+              <li>
+                You come back here and the repo is in the list. It must be
+                empty, or already used by {APP_NAME}.
+              </li>
+            </ol>
+            <button
+              className={creating || !step.repos.length ? 'primary' : undefined}
+              onClick={p.onManageAccess}
+            >
+              Give {APP_NAME} access
+            </button>
+          </section>
+          <section className="repo-path" aria-labelledby="path-new">
+            <h3 id="path-new">Create a new repo</h3>
+            <ol className="steps">
+              <li className={creating ? 'done' : undefined}>
+                Click <strong>Create new repo</strong>. GitHub opens in a new
+                tab, already filled in as private.
+              </li>
+              <li className={returned ? 'done' : undefined}>
+                Click <strong>Create repository</strong> there, then close that
+                tab and come back to this one.
+              </li>
+              <li>
+                Click <strong>Give {APP_NAME} access</strong> and tick the new
+                repo. You come back here ready to save.
+              </li>
+            </ol>
+            <a
+              className="button"
+              href={NEW_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setCreating(true)}
+            >
+              Create new repo
+            </a>
+          </section>
+        </div>
+        {creating && (
+          <p role="status">
+            {returned
+              ? `Welcome back. Now click Give ${APP_NAME} access and tick the repo you created.`
+              : 'GitHub opened in a new tab. Create the repo there, then come back to this tab.'}
           </p>
         )}
         <p className="muted">
           Repos that already contain other files can’t be used, to protect your
-          projects.
-        </p>
-        {creating && (
-          <p role="status">
-            After you create the repo on GitHub, click{' '}
-            <strong>Give {APP_NAME} access</strong> and tick it.
-          </p>
-        )}
-        <p className="muted">
-          Giving access opens GitHub in this tab, and brings you back here when
-          you click Save.
+          projects. If the app has access to all your repos, a new repo shows up
+          here by itself.
         </p>
         <div className="modal-actions">
-          <a
-            className="button"
-            href={NEW_REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setCreating(true)}
-          >
-            Create new repo
-          </a>
-          <button
-            className={creating || !step.repos.length ? 'primary' : undefined}
-            onClick={p.onManageAccess}
-          >
-            Give {APP_NAME} access
-          </button>
           <button onClick={p.onDisconnect}>Disconnect GitHub</button>
         </div>
       </>

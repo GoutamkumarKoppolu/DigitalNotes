@@ -125,6 +125,27 @@ test('AUTH-02 callback with a wrong or missing state never exchanges the code', 
   expect(fetchMock).not.toHaveBeenCalled()
 })
 
+test("GitHub's return after choosing repos goes back to the app without exchanging the code", async () => {
+  const res = await callback({
+    request: callbackReq('code=abc&installation_id=42&setup_action=update', ''),
+    env,
+  })
+  expect(res.status).toBe(302)
+  expect(res.headers.get('Location')).toBe(
+    '/?installation_id=42&setup_action=update',
+  )
+  expect(fetchMock).not.toHaveBeenCalled() // no login was started, so no token is fetched
+  for (const q of [
+    'code=abc&installation_id=42&setup_action=delete',
+    'code=abc&installation_id=4x2&setup_action=update',
+    'code=abc&installation_id=42',
+  ]) {
+    const bad = await callback({ request: callbackReq(q, ''), env })
+    expect(bad.headers.get('Location')).toBe('/?github=error&reason=state')
+  }
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
 test('AUTH-03 callback success: one exchange, encrypted Strict refresh cookie, no token in the response', async () => {
   const { state, cookie } = await startLogin()
   fetchMock.mockResolvedValueOnce(

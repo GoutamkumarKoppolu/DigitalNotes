@@ -427,6 +427,7 @@ For users who want zero third parties, or if the Pages Function is unavailable:
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
+| "GitHub didn't connect: the sign-in took too long or was started in another tab" right after choosing repos on GitHub | Old app builds only: GitHub App still has "Request user authorization (OAuth) during installation" on | Turn it off and set the Setup URL with "Redirect on update" (table above). Current builds route this return correctly either way |
 | `redirect_uri mismatch` from GitHub | Callback URL not registered exactly | Add the exact URL (scheme, host, port, path) to the GitHub App |
 | Login works on staging but not on a PR preview | Preview URLs aren't registered callbacks | Expected; test login on `staging` only |
 | Callback says "state mismatch" | OAuth cookie blocked or `SameSite=Strict` | Use `SameSite=Lax` for `__Host-wb_oauth`; check third-party cookie settings |
