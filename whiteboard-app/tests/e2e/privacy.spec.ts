@@ -25,7 +25,7 @@ test('EC-09 full use without ever connecting GitHub', async ({
 
   await createWorkspace(page, 'Placement Prep')
   await expect(page.locator('.hint')).toHaveCount(1)
-  await page.getByRole('button', { name: '+ Add page' }).click()
+  await page.getByRole('button', { name: 'Add page' }).click()
   await expect(
     page.getByRole('tablist', { name: 'Open pages' }).getByRole('tab'),
   ).toHaveCount(2)

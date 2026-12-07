@@ -64,9 +64,7 @@ test('EC-02 the same workspace in two tabs: second is read-only until it takes o
   await second.goto('/')
   await waitForCanvas(second)
   await expect(second.getByRole('alert')).toContainText('open in another tab')
-  await expect(
-    second.getByRole('button', { name: '+ Add page' }),
-  ).toBeDisabled()
+  await expect(second.getByRole('button', { name: 'Add page' })).toBeDisabled()
   await expect(second.getByLabel('Notes (Markdown)')).toHaveAttribute(
     'readonly',
     '',
@@ -74,9 +72,9 @@ test('EC-02 the same workspace in two tabs: second is read-only until it takes o
 
   await second.getByRole('button', { name: 'Edit here instead' }).click()
   await expect(second.getByRole('alert')).toHaveCount(0)
-  await expect(second.getByRole('button', { name: '+ Add page' })).toBeEnabled()
+  await expect(second.getByRole('button', { name: 'Add page' })).toBeEnabled()
   await expect(page.getByRole('alert')).toContainText('open in another tab')
-  await expect(page.getByRole('button', { name: '+ Add page' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Add page' })).toBeDisabled()
 })
 
 test('EC-03 after browser data is cleared, the welcome screen offers Open from GitHub', async ({

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../../app/store'
+import * as I from '../../app/ui/icons'
 import { Confirm, Modal } from '../../app/ui/Modal'
+import { Tip } from '../../app/ui/Tip'
+import { APP_NAME } from '../../config'
 import { db } from '../../storage/db'
 import * as repo from '../../storage/repo'
 import { exportWorkspaceZip } from '../io/exporters'
@@ -35,7 +38,13 @@ export function Sidebar({
     notify,
     tagFilter,
     setTagFilter,
+    setSidebarOpen,
   } = useApp()
+  // On narrow screens the sidebar is a drawer: close it once a page is chosen.
+  const closeIfDrawer = () => {
+    if (!window.matchMedia?.('(min-width: 901px)').matches)
+      setSidebarOpen(false)
+  }
   const allTags = [...new Set(pages.flatMap((p) => p.tags))].sort()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending>(null)
@@ -52,49 +61,92 @@ export function Sidebar({
 
   return (
     <nav className="sidebar" aria-label="Workspaces and pages">
+      <div className="brand">
+        <span className="brand-mark" aria-hidden="true">
+          IV
+        </span>
+        <span className="brand-name">{APP_NAME}</span>
+        <button
+          className="icon-btn drawer-close"
+          aria-label="Close sidebar"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <I.Close />
+        </button>
+      </div>
       <div className="ws-switcher">
         <label htmlFor="ws-select">Workspace</label>
-        <select
-          id="ws-select"
-          value={workspaceId}
-          onChange={(e) => void openWorkspace(e.target.value)}
-        >
-          {workspaces.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.name}
-            </option>
-          ))}
-        </select>
-        <div className="row">
-          <button onClick={() => setPending({ kind: 'newWorkspace' })}>
-            New workspace
-          </button>
-          <button onClick={onOpenFromGitHub}>Open from GitHub</button>
+        <div className="ws-row">
+          <select
+            id="ws-select"
+            value={workspaceId}
+            onChange={(e) => void openWorkspace(e.target.value)}
+          >
+            {workspaces.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
           {workspace && (
             <>
-              <button
-                onClick={() => setRenaming(`ws:${workspace.id}`)}
-                disabled={readOnly}
-                aria-label={`Rename workspace ${workspace.name}`}
+              <Tip
+                title="Rename workspace"
+                text="Give this workspace a new name."
               >
-                Rename
-              </button>
-              <button
-                className="danger"
-                onClick={() =>
-                  setPending({
-                    kind: 'deleteWorkspace',
-                    id: workspace.id,
-                    name: workspace.name,
-                  })
-                }
-                disabled={readOnly}
-                aria-label={`Delete workspace ${workspace.name}`}
+                <button
+                  className="icon-btn"
+                  onClick={() => setRenaming(`ws:${workspace.id}`)}
+                  disabled={readOnly}
+                  aria-label={`Rename workspace ${workspace.name}`}
+                >
+                  <I.Pencil />
+                </button>
+              </Tip>
+              <Tip
+                title="Delete workspace"
+                text="Deletes it and all its pages from this browser. You'll be asked first."
+                align="end"
               >
-                Delete
-              </button>
+                <button
+                  className="icon-btn danger"
+                  onClick={() =>
+                    setPending({
+                      kind: 'deleteWorkspace',
+                      id: workspace.id,
+                      name: workspace.name,
+                    })
+                  }
+                  disabled={readOnly}
+                  aria-label={`Delete workspace ${workspace.name}`}
+                >
+                  <I.Trash />
+                </button>
+              </Tip>
             </>
           )}
+        </div>
+        <div className="row">
+          <Tip
+            title="New workspace"
+            text="A separate space for a subject or project, with its own pages."
+            align="start"
+          >
+            <button
+              aria-label="New workspace"
+              onClick={() => setPending({ kind: 'newWorkspace' })}
+            >
+              <I.Plus /> New
+            </button>
+          </Tip>
+          <Tip
+            title="Open from GitHub"
+            text="Bring in a workspace you saved to GitHub, e.g. from another device."
+          >
+            <button aria-label="Open from GitHub" onClick={onOpenFromGitHub}>
+              <I.GitHubIcon /> Open
+            </button>
+          </Tip>
         </div>
         {workspace && renaming === `ws:${workspace.id}` && (
           <RenameInput
@@ -167,7 +219,10 @@ export function Sidebar({
               <button
                 className="page-open"
                 aria-current={p.id === pageId ? 'page' : undefined}
-                onClick={() => openPage(p.id)}
+                onClick={() => {
+                  openPage(p.id)
+                  closeIfDrawer()
+                }}
               >
                 {p.title}
               </button>
@@ -227,25 +282,41 @@ export function Sidebar({
           </li>
         ))}
       </ol>
-      <button
-        className="add-page"
-        disabled={readOnly || !workspaceId}
-        onClick={async () => {
-          if (!workspaceId) return
-          const page = await repo.addPage(workspaceId)
-          await refresh()
-          openPage(page.id)
-        }}
-      >
-        + Add page
-      </button>
-      <button
-        className="add-page"
-        disabled={readOnly || !workspaceId}
-        onClick={onNewFromTemplate}
-      >
-        + From template…
-      </button>
+      <div className="add-row">
+        <Tip
+          title="Add page"
+          text="A new blank page in this workspace."
+          align="start"
+        >
+          <button
+            className="add-page"
+            aria-label="Add page"
+            disabled={readOnly || !workspaceId}
+            onClick={async () => {
+              if (!workspaceId) return
+              const page = await repo.addPage(workspaceId)
+              await refresh()
+              openPage(page.id)
+            }}
+          >
+            <I.Plus /> Add page
+          </button>
+        </Tip>
+        <Tip
+          title="New page from template"
+          text="Start with a ready layout: flowchart, system design, mind map, kanban and more. You see a preview first."
+          align="end"
+        >
+          <button
+            className="add-page"
+            aria-label="From template…"
+            disabled={readOnly || !workspaceId}
+            onClick={onNewFromTemplate}
+          >
+            <I.Template /> Template
+          </button>
+        </Tip>
+      </div>
 
       <div className="sidebar-footer">
         {workspaceId && (
@@ -408,17 +479,22 @@ function BrowserOnlyHint({
   }
   return (
     <aside className="hint" aria-label="About local storage">
+      <div className="hint-head">
+        <strong>Saved in this browser</strong>
+        <button className="icon-btn" aria-label="Dismiss" onClick={dismiss}>
+          <I.Close />
+        </button>
+      </div>
       <p>
-        Your work is saved in this browser. Clearing site data would remove it.
-        To keep a copy elsewhere:
+        Clearing your browser's site data would remove it. Keep a copy
+        elsewhere:
       </p>
       <div className="row">
         <button onClick={() => void exportWorkspaceZip(workspaceId)}>
-          Export
+          <I.Download /> Export
         </button>
-        <button onClick={onSaveToGitHub}>Save to GitHub</button>
-        <button className="icon" aria-label="Dismiss" onClick={dismiss}>
-          ×
+        <button onClick={onSaveToGitHub}>
+          <I.GitHubIcon /> Save to GitHub
         </button>
       </div>
     </aside>
@@ -431,8 +507,14 @@ function StorageUsage() {
     void navigator.storage
       ?.estimate?.()
       .then(({ usage = 0, quota = 0 }) => {
-        const mb = (n: number) => (n / 1024 / 1024).toFixed(1)
-        setText(`Storage: ${mb(usage)} MB${quota ? ` of ${mb(quota)} MB` : ''}`)
+        const size = (n: number) =>
+          n >= 1024 ** 3
+            ? `${(n / 1024 ** 3).toFixed(1)} GB`
+            : `${(n / 1024 ** 2).toFixed(1)} MB`
+        // The quota is the browser's whole allowance, so show it as room left, not a limit.
+        setText(
+          `${size(usage)} used in this browser${quota ? ` · ${size(quota - usage)} free` : ''}`,
+        )
       })
       .catch(() => undefined) // unavailable or page closing: just show nothing
   }, [])

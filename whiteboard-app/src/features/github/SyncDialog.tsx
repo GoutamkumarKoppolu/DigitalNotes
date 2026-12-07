@@ -605,11 +605,6 @@ function Body(p: BodyProps) {
           </a>
           .
         </p>
-        <div className="modal-actions">
-          <button className="primary" onClick={p.onClose}>
-            Close
-          </button>
-        </div>
       </>
     )
 
@@ -638,7 +633,6 @@ function Body(p: BodyProps) {
           <button onClick={p.onChangeRepo}>Choose another repo</button>
         )}
         <button onClick={p.onRetry}>Try again</button>
-        <button onClick={p.onClose}>Close</button>
       </div>
     </>
   )

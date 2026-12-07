@@ -11,7 +11,7 @@ test('an edit made just before switching pages is saved', async ({ page }) => {
       { type: 'rectangle', x: 0, y: 0, width: 100, height: 50 },
     ] as never)
   })
-  await page.getByRole('button', { name: '+ Add page' }).click()
+  await page.getByRole('button', { name: 'Add page' }).click()
   await waitForCanvas(page)
   await page.waitForTimeout(1500)
   const counts = await page.evaluate(async () =>

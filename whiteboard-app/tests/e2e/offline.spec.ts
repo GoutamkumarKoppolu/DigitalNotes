@@ -37,7 +37,7 @@ test('P1-06 offline study after one visit', async ({ page, context }) => {
   await page.reload()
   await waitForCanvas(page)
 
-  await page.getByRole('button', { name: '+ Add page' }).click()
+  await page.getByRole('button', { name: 'Add page' }).click()
   await expect(
     page.getByRole('tablist', { name: 'Open pages' }).getByRole('tab'),
   ).toHaveCount(2)

@@ -4,6 +4,7 @@ import {
   hashElementsVersion,
   MainMenu,
   restoreElements,
+  WelcomeScreen,
 } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type {
@@ -12,6 +13,8 @@ import type {
 } from '@excalidraw/excalidraw/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../../app/store'
+import * as I from '../../app/ui/icons'
+import { APP_NAME } from '../../config'
 import { db } from '../../storage/db'
 import { savePage } from '../../storage/repo'
 import {
@@ -39,6 +42,8 @@ interface Props {
   readOnly: boolean
   presenting?: boolean
   onFiles: (files: File[]) => void
+  onTemplates?: () => void
+  onHelp?: () => void
 }
 
 export default function Canvas({
@@ -47,7 +52,10 @@ export default function Canvas({
   readOnly,
   presenting = false,
   onFiles,
+  onTemplates,
+  onHelp,
 }: Props) {
+  const imageInput = useRef<HTMLInputElement>(null)
   const theme = useApp((s) => s.theme)
   const setSaveState = useApp((s) => s.setSaveState)
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
@@ -221,7 +229,68 @@ export default function Canvas({
           <MainMenu.DefaultItems.ClearCanvas />
           <MainMenu.DefaultItems.Help />
         </MainMenu>
+        {/* Shown only while the board is empty: plain starting points, no learning needed. */}
+        <WelcomeScreen>
+          <WelcomeScreen.Hints.ToolbarHint>
+            Pick a shape or pen here, then drag on the board
+          </WelcomeScreen.Hints.ToolbarHint>
+          <WelcomeScreen.Hints.MenuHint>
+            Board options: background, clear, export
+          </WelcomeScreen.Hints.MenuHint>
+          <WelcomeScreen.Hints.HelpHint />
+          <WelcomeScreen.Center>
+            <WelcomeScreen.Center.Logo>{APP_NAME}</WelcomeScreen.Center.Logo>
+            <WelcomeScreen.Center.Heading>
+              This page is empty. Start drawing, or pick one of these:
+            </WelcomeScreen.Center.Heading>
+            <WelcomeScreen.Center.Menu>
+              {onTemplates && (
+                <WelcomeScreen.Center.MenuItem
+                  onSelect={onTemplates}
+                  icon={<I.Template />}
+                >
+                  Start from a template
+                </WelcomeScreen.Center.MenuItem>
+              )}
+              <WelcomeScreen.Center.MenuItem
+                onSelect={() =>
+                  api?.toggleSidebar({ name: 'default', tab: 'library' })
+                }
+                icon={<I.Library />}
+              >
+                Flowchart & system-design shapes
+              </WelcomeScreen.Center.MenuItem>
+              <WelcomeScreen.Center.MenuItem
+                onSelect={() => imageInput.current?.click()}
+                icon={<I.ImageIcon />}
+              >
+                Insert an image (or paste one)
+              </WelcomeScreen.Center.MenuItem>
+              {onHelp && (
+                <WelcomeScreen.Center.MenuItem
+                  onSelect={onHelp}
+                  icon={<I.Help />}
+                  shortcut="?"
+                >
+                  How everything works
+                </WelcomeScreen.Center.MenuItem>
+              )}
+            </WelcomeScreen.Center.Menu>
+          </WelcomeScreen.Center>
+        </WelcomeScreen>
       </Excalidraw>
+      <input
+        ref={imageInput}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        aria-label="Choose images to insert"
+        onChange={(e) => {
+          if (!readOnly) onFiles([...(e.target.files ?? [])])
+          e.target.value = ''
+        }}
+      />
     </div>
   )
 }

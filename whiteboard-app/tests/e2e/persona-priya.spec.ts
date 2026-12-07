@@ -46,7 +46,7 @@ test('P1-02 organise pages', async ({ page }) => {
   await createWorkspace(page, 'Placement Prep')
   for (const title of ['Arrays', 'Binary Search', 'OS Scheduling']) {
     const count = await page.locator('.page-list li').count()
-    await page.getByRole('button', { name: '+ Add page' }).click()
+    await page.getByRole('button', { name: 'Add page' }).click()
     await expect(page.locator('.page-list li')).toHaveCount(count + 1)
     await page
       .getByRole('navigation')
@@ -179,7 +179,10 @@ test('P1-04 Markdown notes with checklist and code; sticky note', async ({
     /- \[x\] revise heaps/,
   )
 
-  await page.getByRole('button', { name: 'Sticky note' }).click()
+  // Sticky notes live in the command palette (human decision 2026-12-07: no top-bar button).
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('combobox', { name: 'Type a command' }).fill('sticky')
+  await page.keyboard.press('Enter')
   await waitForSave(page)
   await page.reload()
   await waitForCanvas(page)

@@ -74,6 +74,8 @@ export function Layout() {
     clearPendingGitHub,
     reloadToken,
     saveFailed,
+    sidebarOpen,
+    setSidebarOpen,
   } = useApp()
   const { readOnly, epoch, takeOver } = useWorkspaceLock(workspaceId)
   // Back from GitHub's login page: start with the dialog the user came from.
@@ -399,7 +401,22 @@ export function Layout() {
   }, [pages, pageId, workspaceId, readOnly, refresh, openPage, toggleNotes])
 
   return (
-    <div className={presenting ? 'layout presenting' : 'layout'}>
+    <div
+      className={[
+        'layout',
+        presenting && 'presenting',
+        !sidebarOpen && 'sidebar-closed',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {sidebarOpen && (
+        <div
+          className="drawer-backdrop"
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
       <Sidebar
         readOnly={readOnly}
         onSaveToGitHub={() => setDialog('github')}
@@ -457,11 +474,14 @@ export function Layout() {
                 readOnly={readOnly}
                 presenting={presenting}
                 onFiles={(f) => void onFiles(f)}
+                onTemplates={() => setDialog('templates')}
+                onHelp={() => setDialog('shortcuts')}
               />
             </Suspense>
           ) : (
             <div className="canvas empty">
-              This workspace has no pages. Use “+ Add page” to start.
+              This workspace has no pages. Use “Add page” in the sidebar to
+              start.
             </div>
           )}
           {page && redacting && (

@@ -32,11 +32,6 @@ export function Privacy({ onClose }: { onClose: () => void }) {
           .
         </li>
       </ul>
-      <div className="modal-actions">
-        <button className="primary" onClick={onClose} autoFocus>
-          Close
-        </button>
-      </div>
     </Modal>
   )
 }

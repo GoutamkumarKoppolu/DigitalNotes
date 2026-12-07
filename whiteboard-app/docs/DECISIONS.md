@@ -2,6 +2,17 @@
 
 Newest first. Format: date · decision · why.
 
+## 2026-12-07 · UI revamp: guidance on every control (human request)
+- **Goal (human):** people should not have to learn anything new. Every top-bar and sidebar control has an icon, a label when there is room, and a tooltip saying what it does and its shortcut. The tooltip text is also the control's accessible description. Menu items show a one-line description of what they produce.
+- **Empty pages** use Excalidraw's own welcome screen: hints pointing at the toolbar, menu and help, plus starting points (template, shape library, image, help). It disappears once something is drawn.
+- **Templates** show a live preview (exported SVG in an `<img>`) and a one-line description before you pick one.
+- **Help (`?`)** is now "Help & keyboard shortcuts": a short "How to…" guide to every feature, then the shortcuts.
+- **Every dialog has a close button** in its header (bug: the GitHub repo-picker step had no way out except Esc). The duplicate footer "Close" buttons are gone.
+- **Library selection bug:** the app's global button style also applied to Excalidraw's own buttons and blew up the library item's selection checkbox. App styles are now limited to controls outside `.excalidraw`, via `:where(...):not(:where(.excalidraw *))`.
+- **Sidebar:** collapsible on desktop, and a slide-over drawer under 900 px. On phones the top-bar buttons wrap instead of scrolling off-screen. Labels collapse to icons when the top bar is narrow (container query).
+- **Sticky note** has no top-bar button any more (human decision). It is still in the command palette (Ctrl+K → "sticky"), so P1-04 keeps working.
+- **Design tokens** cover colour, radius and shadow for light and dark. Icons are inline SVG from Lucide (ISC; notice in `src/app/ui/icons.tsx`). There are no new dependencies and no new network destinations.
+
 ## 2026-12-07 · App name InkVault, MIT licence (human decisions D1 and licence)
 - **D1:** the app is called **InkVault**: `APP_NAME = "InkVault"`, `APP_ID = "inkvault"` (the marker `app` field in synced repos). It was changed before anyone synced, so no repo has the old id. Internal names stay as they are: the IndexedDB name, the `.whiteboard/` folder in repos (part of the file format) and the `whiteboard-app/` source folder.
 - **Licence:** MIT, copyright Goutam Kumar Koppolu (`LICENSE` at the repo root).
