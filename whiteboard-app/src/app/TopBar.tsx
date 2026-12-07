@@ -30,6 +30,8 @@ interface Props {
   onRedact: () => void
   onHistory: () => void
   onPresent: () => void
+  onMermaidGuide: () => void
+  onLibraries: () => void
 }
 
 /** A menu entry that says what it produces, so nobody has to guess. */
@@ -77,6 +79,8 @@ export function TopBar({
   onRedact,
   onHistory,
   onPresent,
+  onMermaidGuide,
+  onLibraries,
 }: Props) {
   const {
     pages,
@@ -262,6 +266,19 @@ export function TopBar({
               desc="Paste Mermaid text and get a diagram you can edit."
               disabled={readOnly}
               onClick={withApi(openMermaid)}
+            />
+            <MenuItem
+              icon={<I.Help />}
+              label="Mermaid cheat sheet"
+              desc="Examples for every diagram type, and the syntax for each shape and arrow."
+              onClick={onMermaidGuide}
+            />
+            <MenuItem
+              icon={<I.Library />}
+              label="Community libraries…"
+              desc="Add free system-design and flowchart shape sets: C4, UML, BPMN, cloud patterns, networks."
+              disabled={readOnly}
+              onClick={onLibraries}
             />
             <MenuItem
               icon={<I.Tidy />}

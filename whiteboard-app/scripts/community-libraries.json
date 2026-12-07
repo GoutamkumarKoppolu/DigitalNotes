@@ -1,0 +1,119 @@
+{
+  "_note": "Reviewed allowlist of Excalidraw community libraries bundled with the app (DECISIONS 2026-12-07): only system-design and flowchart sets, as the human asked. Company/product logo sets and third-party artwork are never included (open decision D3). Add a library only after reviewing it; run npm run libraries to refresh.",
+  "repo": "excalidraw/excalidraw-libraries",
+  "commit": "297a349eaff859e678f78d4dbc8e68df5fce42e5",
+  "libraries": [
+    {
+      "source": "youritjang/software-architecture.excalidrawlib",
+      "name": "Software Architecture"
+    },
+    {
+      "source": "michelcaradec/cloud-design-patterns.excalidrawlib",
+      "name": "Cloud Design Patterns"
+    },
+    {
+      "source": "BjoernKW/UML-ER-library.excalidrawlib",
+      "name": "Shapes for UML & ER Diagrams"
+    },
+    {
+      "source": "aretecode/decision-flow-control.excalidrawlib",
+      "name": "Decision flow control"
+    },
+    {
+      "source": "aretecode/system-design-template.excalidrawlib",
+      "name": "System Design Template"
+    },
+    {
+      "source": "corlaez/hexagonal-architecture.excalidrawlib",
+      "name": "Hexagonal Architecture"
+    },
+    {
+      "source": "rohanp/system-design.excalidrawlib",
+      "name": "System Design Components"
+    },
+    {
+      "source": "oehrlis/db-eng.excalidrawlib",
+      "name": "Database"
+    },
+    {
+      "source": "niknm/systemdesignicons.excalidrawlib",
+      "name": "System Design Icons"
+    },
+    {
+      "source": "dwelle/network-topology-icons.excalidrawlib",
+      "name": "Network topology icons"
+    },
+    {
+      "source": "arach/systems-design-components.excalidrawlib",
+      "name": "Systems Design Components"
+    },
+    {
+      "source": "samu_x86/network-elements.excalidrawlib",
+      "name": "Network elements"
+    },
+    {
+      "source": "coexist/mq.excalidrawlib",
+      "name": "Message Queue components"
+    },
+    {
+      "source": "jgodoy/racks-and-servers-components.excalidrawlib",
+      "name": "Racks and Servers / Components"
+    },
+    {
+      "source": "fraoustin/bpmn.excalidrawlib",
+      "name": "bpmn"
+    },
+    {
+      "source": "dmitry-burnyshev/c4-architecture.excalidrawlib",
+      "name": "C4 Architecture"
+    },
+    {
+      "source": "https-github-com-papacrispy/uml-library-activity-diagram.excalidrawlib",
+      "name": "UML Library: Activity Diagram"
+    },
+    {
+      "source": "wmartzh/data-flow.excalidrawlib",
+      "name": "Data Flow"
+    },
+    {
+      "source": "cespin/domain-driven-design.excalidrawlib",
+      "name": "Domain-Driven Design"
+    },
+    {
+      "source": "stuc2010/enterprise-integration-patterns.excalidrawlib",
+      "name": "Enterprise Integration Patterns"
+    },
+    {
+      "source": "tylerkron/event-storming.excalidrawlib",
+      "name": "Event Storming"
+    },
+    {
+      "source": "erlina/data-processing.excalidrawlib",
+      "name": "Data processing"
+    },
+    {
+      "source": "mateuszbaransanok/it-icons.excalidrawlib",
+      "name": "IT icons"
+    },
+    {
+      "source": "pratheeshpm/basic-system-design.excalidrawlib",
+      "name": "Basic system design"
+    },
+    {
+      "source": "finfin/flow-chart-symbols.excalidrawlib",
+      "name": "Flow Chart Symbols"
+    },
+    {
+      "source": "hartmut-co-uk/kafka-streams-topology-design.excalidrawlib",
+      "name": "Kafka Streams Topology Design"
+    },
+    {
+      "source": "jordangeurtsen/uml-deployment-diagram.excalidrawlib",
+      "name": "UML Deployment diagram"
+    },
+    {
+      "source": "jordangeurtsen/uml-component-diagram.excalidrawlib",
+      "name": "UML Component Diagram"
+    }
+  ]
+}

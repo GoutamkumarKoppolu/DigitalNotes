@@ -15,6 +15,7 @@ import {
   insertLibraryItem,
   linkSelectionTo,
   openMermaid,
+  openMermaidWith,
 } from '../features/canvas/api'
 import { pageLink } from '../features/canvas/links'
 import { builtinLibrary } from '../features/canvas/shapes'
@@ -34,6 +35,8 @@ import { selectedImage } from '../features/media/redact'
 import { RedactOverlay } from '../features/media/RedactOverlay'
 import type { SearchResult } from '../features/search/search'
 import { CommandPalette, type Command } from './CommandPalette'
+import { CommunityLibraries } from './CommunityLibraries'
+import { MermaidGuide } from './MermaidGuide'
 import { PagePicker } from './PagePicker'
 import { Presentation } from './Presentation'
 import { SearchDialog } from './SearchDialog'
@@ -89,6 +92,8 @@ export function Layout() {
     | 'templates'
     | 'link'
     | 'history'
+    | 'libraries'
+    | 'mermaid-guide'
     | null
   >(() =>
     pendingGitHub ? (pendingGitHub === 'open' ? 'open' : 'github') : null,
@@ -177,6 +182,16 @@ export function Layout() {
         id: 'mermaid',
         label: 'Insert Mermaid diagram',
         run: withApi(openMermaid),
+      },
+      {
+        id: 'mermaid-guide',
+        label: 'Mermaid cheat sheet (examples)',
+        run: () => setDialog('mermaid-guide'),
+      },
+      {
+        id: 'libraries',
+        label: 'Browse community libraries',
+        run: () => setDialog('libraries'),
       },
       {
         id: 'layout-tb',
@@ -435,6 +450,8 @@ export function Layout() {
           onRedact={startRedact}
           onHistory={() => setDialog('history')}
           onPresent={() => setPresenting(true)}
+          onMermaidGuide={() => setDialog('mermaid-guide')}
+          onLibraries={() => setDialog('libraries')}
         />
         {readOnly && (
           <div className="banner" role="alert">
@@ -476,6 +493,7 @@ export function Layout() {
                 onFiles={(f) => void onFiles(f)}
                 onTemplates={() => setDialog('templates')}
                 onHelp={() => setDialog('shortcuts')}
+                onLibraries={() => setDialog('libraries')}
               />
             </Suspense>
           ) : (
@@ -504,6 +522,19 @@ export function Layout() {
       <Notice />
       {dialog === 'shortcuts' && <Shortcuts onClose={() => setDialog(null)} />}
       {dialog === 'privacy' && <Privacy onClose={() => setDialog(null)} />}
+      {dialog === 'libraries' && (
+        <CommunityLibraries onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'mermaid-guide' && (
+        <MermaidGuide
+          onClose={() => setDialog(null)}
+          onTry={(code) => {
+            setDialog(null)
+            const api = getCanvasApi()
+            if (api) openMermaidWith(api, code)
+          }}
+        />
+      )}
       {dialog === 'palette' && (
         <CommandPalette commands={commands} onClose={() => setDialog(null)} />
       )}

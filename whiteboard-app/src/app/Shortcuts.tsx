@@ -11,7 +11,11 @@ const GUIDE: [string, string][] = [
   ],
   [
     'Ready-made shapes',
-    'Library (top right of the board) has flowchart and system-design shapes: databases, load balancers, queues and more. Click one to add it.',
+    'Library (top right of the board) has flowchart, system-design and cloud shapes, with AWS, Azure and Google Cloud names. Click one to add it. Browse libraries adds free system-design and flowchart sets.',
+  ],
+  [
+    'Mermaid diagrams',
+    'More → Mermaid cheat sheet has an example for each diagram type and the syntax for every shape and arrow. Try it opens the example with a live preview.',
   ],
   [
     'Templates',

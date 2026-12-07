@@ -64,6 +64,9 @@ Vite + React + TS strict, ESLint/Prettier, Vitest, Playwright (3 browsers), CSP 
 - Images that come from zips or GitHub are hash-checked but not re-encoded or magic-byte-checked. Images imported locally are always re-encoded.
 - The "empty repo" safety status treats any 404 on `contents/` as empty. A stricter check would confirm with `git/ref` (409 "Git Repository is empty").
 
+## 2026-12-07 · Libraries, cloud shapes, Mermaid cheat sheet
+28 system-design and flowchart community libraries are bundled behind "Browse libraries" (logo sets skipped). There are 80 cloud-service shapes with generic, AWS, Azure and Google Cloud names. The Mermaid cheat sheet has a Try it button per example. See DECISIONS 2026-12-07. To refresh the libraries: `npm run libraries`, after reviewing any additions to `scripts/community-libraries.json`.
+
 ## Next (human)
 Decide D1 (name), D2 (domain) and D5 (PAT mode). Register the GitHub Apps, set up Cloudflare Pages, run the live smoke test (config doc §9.1), complete the release checklist, deploy to production. Add a LICENSE file (package.json says MIT; the copyright holder is yours to name).
 

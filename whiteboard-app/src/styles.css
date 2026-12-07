@@ -832,7 +832,9 @@ kbd {
   box-shadow: var(--shadow-lg);
 }
 .modal:has(.template-grid),
-.modal:has(.guide) {
+.modal:has(.guide),
+.modal:has(.library-grid),
+.modal:has(.cheat) {
   width: min(760px, 94vw);
 }
 .modal::backdrop {
@@ -1148,6 +1150,98 @@ a.button:hover {
 @media (max-width: 640px) {
   .template-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* ---------- community libraries & Mermaid cheat sheet ---------- */
+.library-grid,
+.cheat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.library-card,
+.cheat-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  align-content: start;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.library-card {
+  grid-template-rows: auto auto 1fr auto auto;
+}
+.library-card .template-preview img {
+  object-fit: contain;
+}
+.library-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cheat-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cheat-card pre {
+  margin: 4px 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  overflow-x: auto;
+}
+.cheat-tables {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.cheat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.cheat-table caption {
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.cheat-table th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 500;
+}
+.cheat-table th,
+.cheat-table td {
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.cheat code,
+.cheat-table code {
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}
+@media (max-width: 760px) {
+  .library-grid,
+  .cheat-tables {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cheat-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .library-grid,
+  .cheat-tables {
+    grid-template-columns: 1fr;
   }
 }
 .tag-filter button {
