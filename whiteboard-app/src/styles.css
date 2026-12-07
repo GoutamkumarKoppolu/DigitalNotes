@@ -1268,3 +1268,8 @@ a.button:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+
+.optional {
+  color: var(--muted);
+  font-weight: 400;
+}

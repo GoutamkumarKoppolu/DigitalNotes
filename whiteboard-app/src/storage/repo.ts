@@ -49,7 +49,7 @@ export async function createWorkspace(
     const t = now()
     const workspace: Workspace = {
       id,
-      name: name.trim() || 'Untitled workspace',
+      name: name.trim() || DEFAULT_WORKSPACE_NAME,
       slug: slugify(name, taken, 'workspace', id),
       createdAt: t,
       updatedAt: t,
@@ -61,12 +61,24 @@ export async function createWorkspace(
   })
 }
 
-// The workspace slug is fixed at creation: it names the repo folder, and moving a whole
-// workspace folder on rename would surprise users who browse their repo.
+export const DEFAULT_WORKSPACE_NAME = 'Untitled workspace'
+
+// The slug names the repo folder. It follows the name until the first sync; after that it is
+// fixed, because moving a whole workspace folder on rename would surprise users who browse
+// their repo.
 export const renameWorkspace = (id: string, name: string) =>
-  db.workspaces.update(id, {
-    name: name.trim() || 'Untitled workspace',
-    updatedAt: now(),
+  db.transaction('rw', db.workspaces, db.links, async () => {
+    const changes: Partial<Workspace> = {
+      name: name.trim() || DEFAULT_WORKSPACE_NAME,
+      updatedAt: now(),
+    }
+    if (!(await db.links.get(id))) {
+      const taken = (await db.workspaces.toArray())
+        .filter((w) => w.id !== id)
+        .map((w) => w.slug)
+      changes.slug = slugify(name, taken, 'workspace', id)
+    }
+    await db.workspaces.update(id, changes)
   })
 
 /** Local only: never touches GitHub (spec §8). */

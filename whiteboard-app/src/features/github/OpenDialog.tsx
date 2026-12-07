@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useApp } from '../../app/store'
 import { Modal } from '../../app/ui/Modal'
 import {
   filesToWorkspace,
@@ -31,7 +32,9 @@ type Step =
       headSha: string
       tree: Record<string, string>
       list: Remote[]
+      note?: string
     }
+  | { name: 'noAccess'; full: string }
   | {
       name: 'exists'
       repo: RepoInfo
@@ -55,32 +58,66 @@ export default function OpenDialog({
       message: e instanceof Error ? e.message : 'Something went wrong.',
     })
 
-  useEffect(() => {
-    void (async () => {
-      if (!(await isConnected())) return setStep({ name: 'connect' })
-      try {
-        setStep({ name: 'loading', text: 'Loading your repos…' })
-        const repos = await listGrantedRepos(gh)
-        const usable: RepoInfo[] = []
-        for (const r of repos)
-          if ((await checkRepo(gh, r.owner, r.name)).status === 'marker')
-            usable.push(r)
-        setStep({ name: 'repos', repos: usable })
-      } catch (e) {
-        fail(e)
+  const target = useApp((s) => s.openTarget)
+  const clearOpenTarget = useApp((s) => s.clearOpenTarget)
+
+  const listRepo = (repo: RepoInfo) =>
+    listRemoteWorkspaces(gh, {
+      repoOwner: repo.owner,
+      repoName: repo.name,
+      branch: repo.defaultBranch,
+    })
+
+  const start = useCallback(async () => {
+    if (!(await isConnected())) return setStep({ name: 'connect' })
+    try {
+      setStep({ name: 'loading', text: 'Loading your repos…' })
+      const repos = await listGrantedRepos(gh)
+      if (target) {
+        // From an "Open in InkVault" link: go straight to that repo and workspace.
+        const full = `${target.owner}/${target.name}`
+        const repo = repos.find(
+          (r) => `${r.owner}/${r.name}`.toLowerCase() === full.toLowerCase(),
+        )
+        if (!repo) return setStep({ name: 'noAccess', full }) // keep the target for "Try again"
+        clearOpenTarget()
+        if ((await checkRepo(gh, repo.owner, repo.name)).status !== 'marker')
+          return fail(new Error(`${full} has no boards saved with this app.`))
+        setStep({ name: 'loading', text: 'Looking for workspaces…' })
+        const { headSha, tree, workspaces } = await listRepo(repo)
+        const ws = workspaces.find((w) => w.slug === target.workspace)
+        if (ws) return await openWorkspace(repo, headSha, tree, ws)
+        return setStep({
+          name: 'workspaces',
+          repo,
+          headSha,
+          tree,
+          list: workspaces,
+          note: target.workspace
+            ? 'That workspace is no longer in this repo (it may have been renamed). These are:'
+            : undefined,
+        })
       }
-    })()
-  }, [])
+      const usable: RepoInfo[] = []
+      for (const r of repos)
+        if ((await checkRepo(gh, r.owner, r.name)).status === 'marker')
+          usable.push(r)
+      setStep({ name: 'repos', repos: usable })
+    } catch (e) {
+      fail(e)
+    }
+    // openWorkspace is a plain function declared below; it reads no changing state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, clearOpenTarget])
+
+  useEffect(() => {
+    void Promise.resolve().then(start) // state is set once the checks finish, not during the effect
+  }, [start])
 
   async function openRepo(repo: RepoInfo) {
     try {
       setStep({ name: 'loading', text: 'Looking for workspaces…' })
-      const link = {
-        repoOwner: repo.owner,
-        repoName: repo.name,
-        branch: repo.defaultBranch,
-      }
-      const { headSha, tree, workspaces } = await listRemoteWorkspaces(gh, link)
+      const { headSha, tree, workspaces } = await listRepo(repo)
       setStep({ name: 'workspaces', repo, headSha, tree, list: workspaces })
     } catch (e) {
       fail(e)
@@ -144,7 +181,11 @@ export default function OpenDialog({
       {step.name === 'loading' && <p role="status">{step.text}</p>}
       {step.name === 'connect' && (
         <>
-          <p>Connect GitHub to open workspaces you saved there before.</p>
+          <p>
+            {target
+              ? `Connect GitHub to open the boards in ${target.owner}/${target.name}.`
+              : 'Connect GitHub to open workspaces you saved there before.'}
+          </p>
           <div className="modal-actions">
             <button onClick={onClose}>Cancel</button>
             <button
@@ -192,8 +233,30 @@ export default function OpenDialog({
           </div>
         </>
       )}
+      {step.name === 'noAccess' && (
+        <>
+          <p role="alert">
+            This app can't see <strong>{step.full}</strong> yet. Give it access
+            to that repo on GitHub, then try again.
+          </p>
+          <div className="modal-actions">
+            <a
+              className="button"
+              href={INSTALL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Manage repo access
+            </a>
+            <button className="primary" onClick={() => void start()}>
+              Try again
+            </button>
+          </div>
+        </>
+      )}
       {step.name === 'workspaces' && (
         <>
+          {step.note && <p>{step.note}</p>}
           <ul className="repo-list" aria-label="Workspaces in this repo">
             {step.list.map((ws) => (
               <li key={ws.slug}>

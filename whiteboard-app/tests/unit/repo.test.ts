@@ -52,10 +52,33 @@ test('page slugs stay unique within a workspace, not across workspaces', async (
   expect([p1.slug, p2.slug, p3.slug]).toEqual(['notes', 'notes-2', 'notes'])
 })
 
-test('workspace slugs are unique and fixed on rename', async () => {
+test('workspace slugs are unique; they follow the name until the first sync, then stay fixed', async () => {
   const one = await createWorkspace('ML Course')
   const two = await createWorkspace('ML Course')
   expect(two.workspace.slug).toBe('ml-course-2')
+
+  // Unnamed at first (name optional), named before saving: the repo folder gets the name.
+  const unnamed = await createWorkspace('')
+  expect(unnamed.workspace.name).toBe('Untitled workspace')
+  await renameWorkspace(unnamed.workspace.id, 'Placement Prep')
+  expect((await db.workspaces.get(unnamed.workspace.id))?.slug).toBe(
+    'placement-prep',
+  )
+  await renameWorkspace(unnamed.workspace.id, 'ML Course')
+  expect((await db.workspaces.get(unnamed.workspace.id))?.slug).toBe(
+    'ml-course-3',
+  )
+
+  // Once synced, renaming keeps the folder where it is.
+  await db.links.put({
+    workspaceId: one.workspace.id,
+    repoOwner: 'o',
+    repoName: 'r',
+    branch: 'main',
+    installationId: 1,
+    lastSyncedCommitSha: null,
+    lastSyncedBlobShas: {},
+  })
   await renameWorkspace(one.workspace.id, 'Machine Learning')
   const ws = await db.workspaces.get(one.workspace.id)
   expect(ws?.name).toBe('Machine Learning')
