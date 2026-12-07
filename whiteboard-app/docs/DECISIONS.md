@@ -2,6 +2,16 @@
 
 Newest first. Format: date · decision · why.
 
+## 2026-12-07 · "Open in InkVault" README links; workspace name optional (human requests)
+- **README links:** each synced workspace README starts with **Open in InkVault**, linking to `<origin>/?repo=owner/name&workspace=slug`. When InkVault creates the repo's root README, that README links to `?repo=owner/name`. An existing README is never modified (GH-15). The origin is the site the user syncs from, so links follow the deployment.
+- **Opening a link:** the query string is untrusted, so `parseOpenLink` accepts only GitHub-valid owner and repo names and our slug format, and rejects everything else (unit-tested).
+  - The target is saved in settings so it survives the GitHub login round trip, and is removed from the address bar.
+  - The Open dialog goes straight to that repo and workspace, through the normal validated download path.
+  - If the app has no access to the repo, the dialog says so and offers "Manage repo access" and "Try again", keeping the target. If the workspace is gone or renamed, the dialog lists what the repo contains.
+  - Nothing is written to GitHub.
+- **Optional workspace name:** the welcome screen and the New workspace dialog no longer require a name; the default is "Untitled workspace". Before the first save to GitHub, the sync dialog offers once to name it, since the name becomes the repo folder. "Skip" is remembered per workspace.
+- **Slug rule changed:** a workspace's slug now follows its name until the first sync, then stays fixed. This replaces "fixed at creation". The reason for fixing it, not moving folders users browse, only applies once something is in the repo.
+
 ## 2026-12-07 · UI revamp: guidance on every control (human request)
 - **Goal (human):** people should not have to learn anything new. Every top-bar and sidebar control has an icon, a label when there is room, and a tooltip saying what it does and its shortcut. The tooltip text is also the control's accessible description. Menu items show a one-line description of what they produce.
 - **Empty pages** use Excalidraw's own welcome screen: hints pointing at the toolbar, menu and help, plus starting points (template, shape library, image, help). It disappears once something is drawn.

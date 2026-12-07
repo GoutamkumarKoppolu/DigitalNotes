@@ -285,6 +285,90 @@ test('P3-06 second device: open from GitHub shows the same content and can sync 
   await tabletContext.close()
 })
 
+test('README "Open in InkVault" link: name asked before the first save, link opens the workspace on another device', async ({
+  page,
+  context,
+  github,
+}) => {
+  test.setTimeout(240_000) // two browsers
+  await github.addRepo('meera/courses', {
+    files: { '.whiteboard/repo.json': MARKER },
+  })
+  github.grant(1, 'meera/courses')
+
+  // The name is optional: create straight away, name it when saving.
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create' }).click()
+  await waitForCanvas(page)
+  await openSync(page)
+  await dialog(page).getByLabel('Name this workspace first?').fill('ML Course')
+  await dialog(page).getByRole('button', { name: 'Continue' }).click()
+  await connectViaGitHub(
+    page,
+    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
+  )
+  await dialog(page).getByRole('button', { name: 'Use meera/courses' }).click()
+  await dialog(page).getByRole('button', { name: 'Push' }).click()
+  await expect(dialog(page).getByRole('status')).toContainText('Synced ✓')
+
+  const head = github.readHead('meera/courses')
+  const text = (path: string) => new TextDecoder().decode(head[path])
+  const readme = text('workspaces/ml-course/README.md') // folder named after the chosen name
+  expect(readme).toContain('**[Open in InkVault](<')
+  expect(text('README.md')).toContain('?repo=meera%2Fcourses') // repo-wide link
+  const link = /\(<([^>]+)>\)/.exec(readme)?.[1] ?? ''
+  const url = new URL(link)
+  expect(url.searchParams.get('repo')).toBe('meera/courses')
+  expect(url.searchParams.get('workspace')).toBe('ml-course')
+
+  // Another device follows the link: sign in, and the workspace opens by itself.
+  const tabletContext = await secondDevice(context, github)
+  const tablet = await tabletContext.newPage()
+  await tablet.goto(`/${url.search}`)
+  const open = dialog(tablet, 'Open from GitHub')
+  await expect(open).toContainText('meera/courses')
+  await connectViaGitHub(
+    tablet,
+    open.getByRole('button', { name: 'Connect GitHub' }),
+  )
+  await expect(tablet.getByLabel('Workspace', { exact: true })).toHaveValue(
+    await tablet.evaluate(
+      async () => (await window.__wb.db.workspaces.toArray())[0]?.id ?? '',
+    ),
+  )
+  expect(
+    await tablet.evaluate(async () =>
+      (await window.__wb.db.workspaces.toArray()).map((w) => w.name),
+    ),
+  ).toEqual(['ML Course'])
+  expect(await tablet.evaluate(() => window.__wb.db.links.count())).toBe(1)
+  expect(tablet.url()).not.toContain('repo=') // the link is not left in the address bar
+  await tabletContext.close()
+})
+
+test('an "Open in InkVault" link to a repo the app cannot see explains how to give access', async ({
+  page,
+  github,
+}) => {
+  await github.addRepo('meera/private-notes', {
+    files: { '.whiteboard/repo.json': MARKER },
+  }) // not granted to the app
+  await page.goto('/?repo=meera/private-notes&workspace=ml-course')
+  const open = dialog(page, 'Open from GitHub')
+  await Promise.all([
+    page.waitForURL(/[?&]github=connected/, { waitUntil: 'commit' }),
+    open.getByRole('button', { name: 'Connect GitHub' }).click(),
+  ])
+  await expect(open.getByRole('alert')).toContainText(
+    "can't see meera/private-notes",
+  )
+  await expect(
+    open.getByRole('link', { name: 'Manage repo access' }),
+  ).toBeVisible()
+  await expect(open.getByRole('button', { name: 'Try again' })).toBeVisible()
+  expect(github.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
+})
+
 test('P3-07 conflicting edits: only the shared page conflicts; "Keep both" loses nothing', async ({
   page,
   context,

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { parseOpenLink, type OpenTarget } from '../features/github/openLink'
 import { db, type Page, type Workspace } from '../storage/db'
 import * as repo from '../storage/repo'
 
@@ -21,6 +22,8 @@ interface State {
   notice?: { kind: 'info' | 'error'; text: string }
   /** Which GitHub dialog to reopen after returning from GitHub's login page. */
   pendingGitHub?: 'sync' | 'open'
+  /** From an "Open in InkVault" link in a synced repo's README: what to open. */
+  openTarget?: OpenTarget
   /** Bumped to reload the open page from storage (e.g. after restoring a version). */
   reloadToken: number
   /** F-MD-07: images left to read in the OCR queue. */
@@ -42,6 +45,7 @@ interface State {
   notify(text: string, kind?: 'info' | 'error'): void
   clearNotice(): void
   clearPendingGitHub(): void
+  clearOpenTarget(): void
   setTagFilter(tag?: string): void
   setPendingCanvas(p?: {
     pageId: string
@@ -86,14 +90,27 @@ export const useApp = create<State>((set, get) => ({
     const ws =
       workspaces.find((w) => w.id === last?.workspaceId) ?? workspaces[0]
     if (ws) await get().openWorkspace(ws.id, last?.pageId)
+    // Arrived from an "Open in InkVault" README link: remember the target (it must survive the
+    // GitHub login round trip) and take it out of the address bar.
+    const target = parseOpenLink(location.search)
+    if (target) {
+      await remember('openTarget', target)
+      history.replaceState(null, '', location.pathname)
+      set({ openTarget: target, pendingGitHub: 'open' })
+    }
     // Back from GitHub's login page? Only then is any GitHub code loaded (spec §3 principle 8).
     if (new URLSearchParams(location.search).has('github')) {
       const { handleAuthRedirect } = await import('../features/github/auth')
       const result = await handleAuthRedirect()
       const pending = await setting<'sync' | 'open'>('githubPending')
       await db.settings.delete('githubPending')
-      if (result === 'connected') set({ pendingGitHub: pending ?? 'sync' })
-      else
+      if (result === 'connected') {
+        const saved =
+          pending === 'open'
+            ? await setting<OpenTarget>('openTarget')
+            : undefined
+        set({ pendingGitHub: pending ?? 'sync', openTarget: saved })
+      } else
         get().notify(
           "GitHub didn't connect. Nothing changed; you can try again.",
           'error',
@@ -162,6 +179,10 @@ export const useApp = create<State>((set, get) => ({
   notify: (text, kind = 'info') => set({ notice: { text, kind } }),
   clearNotice: () => set({ notice: undefined }),
   clearPendingGitHub: () => set({ pendingGitHub: undefined }),
+  clearOpenTarget: () => {
+    set({ openTarget: undefined })
+    void db.settings.delete('openTarget')
+  },
   setTagFilter: (tagFilter) => set({ tagFilter }),
   setPendingCanvas: (pendingCanvas) => set({ pendingCanvas }),
   takePendingCanvas(pageId) {

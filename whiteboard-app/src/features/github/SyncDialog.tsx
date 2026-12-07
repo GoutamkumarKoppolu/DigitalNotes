@@ -37,6 +37,7 @@ const INSTALLATIONS_URL = 'https://github.com/settings/installations'
 type Choice = 'mine' | 'github' | 'both'
 type Step =
   | { name: 'loading'; text: string }
+  | { name: 'naming' }
   | { name: 'connect' }
   | { name: 'pick'; repos: (RepoInfo & { safety?: Safety })[] }
   | { name: 'public'; link: Link }
@@ -132,8 +133,8 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
     }
   }, [])
 
-  useEffect(() => {
-    void (async () => {
+  const begin = useCallback(
+    async (askName: boolean) => {
       if (!workspaceId) return
       if (!navigator.onLine)
         return setStep({
@@ -141,12 +142,35 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
           message:
             "You're offline. Your work is saved in this browser; sync when you're back online.",
         })
-      if (!(await isConnected())) return setStep({ name: 'connect' })
       const link = await db.links.get(workspaceId)
+      // Naming is optional when creating; offer it once before the first save, since the
+      // name becomes the folder name on GitHub.
+      if (askName && !link) {
+        const ws = await db.workspaces.get(workspaceId)
+        const asked = await db.settings.get(`namePrompted:${workspaceId}`)
+        if (ws?.name === repo.DEFAULT_WORKSPACE_NAME && !asked)
+          return setStep({ name: 'naming' })
+      }
+      if (!(await isConnected())) return setStep({ name: 'connect' })
       if (link) await plan(link)
       else await pick()
-    })()
-  }, [workspaceId, plan, pick])
+    },
+    [workspaceId, plan, pick],
+  )
+
+  useEffect(() => {
+    void Promise.resolve().then(() => begin(true)) // state is set once the checks finish
+  }, [begin])
+
+  async function nameWorkspace(name: string | null) {
+    if (!workspaceId) return
+    await db.settings.put({ key: `namePrompted:${workspaceId}`, value: true })
+    if (name?.trim()) {
+      await repo.renameWorkspace(workspaceId, name)
+      await refresh()
+    }
+    await begin(false)
+  }
 
   async function choose(r: RepoInfo) {
     if (!workspaceId) return
@@ -262,6 +286,7 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
       <Body
         step={step}
         workspaceName={workspace?.name ?? ''}
+        onName={(name) => void nameWorkspace(name)}
         onConnect={async () => {
           await db.settings.put({ key: 'githubPending', value: 'sync' })
           connect()
@@ -296,6 +321,7 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
 interface BodyProps {
   step: Step
   workspaceName: string
+  onName: (name: string | null) => void
   onConnect: () => void
   onChoose: (r: RepoInfo) => void
   onRefresh: () => void
@@ -326,6 +352,37 @@ function Body(p: BodyProps) {
   const [choices, setChoices] = useState<Record<string, Choice>>({})
 
   if (step.name === 'loading') return <p role="status">{step.text}</p>
+
+  if (step.name === 'naming')
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          p.onName(String(new FormData(e.currentTarget).get('name') ?? ''))
+        }}
+      >
+        <label htmlFor="sync-ws-name">Name this workspace first?</label>
+        <input
+          id="sync-ws-name"
+          name="name"
+          placeholder="e.g. Placement Prep"
+          maxLength={200}
+          autoFocus
+        />
+        <p className="muted">
+          The name becomes its folder name in your GitHub repo. You can skip
+          this and keep “Untitled workspace”.
+        </p>
+        <div className="modal-actions">
+          <button type="button" onClick={() => p.onName(null)}>
+            Skip
+          </button>
+          <button type="submit" className="primary">
+            Continue
+          </button>
+        </div>
+      </form>
+    )
 
   if (step.name === 'connect')
     return (

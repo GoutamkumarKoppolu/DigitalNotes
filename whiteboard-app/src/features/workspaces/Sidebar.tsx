@@ -409,11 +409,13 @@ export function Sidebar({
               await createWorkspace(String(name ?? ''))
             }}
           >
-            <label htmlFor="new-ws-name">Name your workspace</label>
+            <label htmlFor="new-ws-name">
+              Name your workspace <span className="optional">(optional)</span>
+            </label>
             <input
               id="new-ws-name"
               name="name"
-              required
+              placeholder="Untitled workspace"
               maxLength={200}
               autoFocus
             />

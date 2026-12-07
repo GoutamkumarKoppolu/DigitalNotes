@@ -8,6 +8,7 @@ import { ZIP_LIMITS } from '../io/zip'
 import { assertWritablePath } from '../../security/pathGuard'
 import type { Asset, Link, Page, Workspace } from '../../storage/db'
 import { GitHubError, type GitHub } from './client'
+import { openLink } from './openLink'
 import { rootReadme, workspaceReadme } from './readme'
 
 // Spec §10.3–10.8. Reads only the root listing, .whiteboard/ and workspaces/ (SEC-03);
@@ -285,11 +286,16 @@ export async function planSync(
 
   const files = workspaceToFiles(workspace, pages, assets, previews)
   files[`${dir}/README.md`] = enc.encode(
-    workspaceReadme(workspace, pages, new Set(Object.keys(previews))),
+    workspaceReadme(
+      workspace,
+      pages,
+      new Set(Object.keys(previews)),
+      openLink(location.origin, o, r, workspace.slug),
+    ),
   )
   if (safety.status !== 'marker') files[MARKER] = markerBytes()
   if (!safety.hasReadme && !remote['README.md'])
-    files['README.md'] = enc.encode(rootReadme())
+    files['README.md'] = enc.encode(rootReadme(openLink(location.origin, o, r)))
   const shas: Record<string, string> = {}
   for (const [p, bytes] of Object.entries(files))
     shas[p] = await gitBlobSha(bytes)

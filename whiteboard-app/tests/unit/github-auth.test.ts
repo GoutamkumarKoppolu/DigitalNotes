@@ -136,7 +136,15 @@ test('workspace README links previews when present and escapes Markdown in names
     pageOrder: [],
   }
   const page = { id: 'p', title: 'A [b]', slug: 'a-b' } as never
-  const md = workspaceReadme(ws, [page], new Set(['p']))
+  const md = workspaceReadme(
+    ws,
+    [page],
+    new Set(['p']),
+    'https://inkvault.example/?repo=o%2Fr&workspace=notes',
+  )
+  expect(md).toContain(
+    '**[Open in InkVault](<https://inkvault.example/?repo=o%2Fr&workspace=notes>)**',
+  )
   expect(md).toContain('# Notes \\*v2\\*')
   expect(md).toContain('![A \\[b\\]](pages/a-b/preview.svg)')
 })
