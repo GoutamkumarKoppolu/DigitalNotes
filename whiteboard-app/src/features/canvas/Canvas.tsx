@@ -259,7 +259,7 @@ export default function Canvas({
               <I.Diagram />
             </Sidebar.TabTrigger>
           </DefaultSidebar.TabTriggers>
-          <Sidebar.Tab tab={SHAPES_TAB}>
+          <Sidebar.Tab tab={SHAPES_TAB} className="shapes-tab">
             {api && <ShapesPanel api={api} />}
           </Sidebar.Tab>
         </DefaultSidebar>

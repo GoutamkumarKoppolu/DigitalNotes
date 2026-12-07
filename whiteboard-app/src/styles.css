@@ -1153,13 +1153,28 @@ a.button:hover {
   }
 }
 /* ---------- Shapes tab in the board's sidebar (inside .excalidraw, so styled explicitly) ---------- */
+/* Excalidraw's tab container grows with its content; bound it so the panel scrolls. */
+.excalidraw .sidebar-tabs-root:has(.shapes-tab) {
+  min-height: 0;
+}
+.excalidraw .shapes-tab {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.excalidraw .shapes-tab[hidden] {
+  display: none;
+}
 .shapes-panel {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
+  flex: 1 1 0;
+  min-height: 0;
   padding: 4px 10px 16px;
   overflow-y: auto;
-  min-height: 0;
-  height: 100%;
+  overscroll-behavior: contain;
 }
 .shapes-panel input[type='search'] {
   width: 100%;

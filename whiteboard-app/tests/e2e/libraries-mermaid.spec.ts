@@ -160,6 +160,19 @@ test('Shapes tab: every shape has a visible name, grouped; click or drag adds it
   ).toBeVisible()
   await expect(databases.locator('img').first()).toBeVisible() // a drawn preview
 
+  // The list is taller than the sidebar, so the panel scrolls within it (not the page).
+  const sizes = await panel.evaluate((p) => ({
+    client: p.clientHeight,
+    scroll: p.scrollHeight,
+    window: window.innerHeight,
+  }))
+  expect(sizes.client).toBeLessThanOrEqual(sizes.window)
+  expect(sizes.scroll).toBeGreaterThan(sizes.client)
+  await panel.evaluate((p) => p.scrollTo(0, p.scrollHeight))
+  await expect(
+    panel.getByText('Cloud services – Google Cloud names'),
+  ).toBeInViewport()
+
   // Search reaches the collapsed provider sets too.
   await panel.getByRole('searchbox', { name: 'Search shapes' }).fill('lambda')
   await panel.getByRole('button', { name: 'Add AWS Lambda' }).click()
