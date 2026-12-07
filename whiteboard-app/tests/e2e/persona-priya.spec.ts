@@ -183,6 +183,12 @@ test('P1-04 Markdown notes with checklist and code; sticky note', async ({
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('combobox', { name: 'Type a command' }).fill('sticky')
   await page.keyboard.press('Enter')
+  // "Saved locally" is already showing from the notes edit: wait for the note itself first.
+  await expect
+    .poll(async () =>
+      (await sceneElements(page)).some((e) => e.type === 'rectangle'),
+    )
+    .toBe(true)
   await waitForSave(page)
   await page.reload()
   await waitForCanvas(page)
