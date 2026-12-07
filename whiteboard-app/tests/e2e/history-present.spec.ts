@@ -110,9 +110,16 @@ test('P2-08 present from frames in order; Esc returns to the previous view', asy
   await page.keyboard.press('Escape')
   await expect(bar).toHaveCount(0)
   await expect(page.locator('.sidebar')).toBeVisible()
-  const after = await viewCenter(page)
-  expect(Math.abs(after.x - before.x)).toBeLessThan(2)
-  expect(Math.abs(after.zoom - before.zoom)).toBeLessThan(0.01)
+  // The canvas returns to its old size only once the browser has left full screen.
+  await expect
+    .poll(async () => {
+      const after = await viewCenter(page)
+      return (
+        Math.abs(after.x - before.x) < 2 &&
+        Math.abs(after.zoom - before.zoom) < 0.01
+      )
+    })
+    .toBe(true)
 })
 
 test('P2-09 page links with backlinks, and a laser pointer that leaves nothing behind', async ({
