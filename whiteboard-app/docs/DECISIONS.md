@@ -18,6 +18,7 @@ Newest first. Format: date · decision · why.
   - **Mock builds:** the mock-build guard now fails on any Cloudflare Pages build (`CF_PAGES`), stricter than config doc §9's main-only rule, because preview deploys are public too.
 - **Storage-full banner** follows a sticky `saveFailed` flag in the store. A failed save sets it, and only a successful save clears it. Retries pass through "saving", and a banner tied to the live save state disappeared under the user's click.
 - **Slides jump, not glide:** presentation fits each slide without animation. An easing scroll still running when Esc was pressed overwrote the restored view (flaky P2-08 under load).
+- **Slides refit on resize:** presentation refits whenever Excalidraw's canvas size changes (it can pick up a new size after the window's `resize` event). Entering full screen resizes the canvas after the first fit (CI, Linux WebKit).
 - **Presentation and full screen:** a presentation also ends on `fullscreenchange` to non-full-screen, because browsers consume Esc to leave full screen without passing the key to the page.
 
 ## 2026-12-04 · Phase 4 (history and presentation) implementation decisions
