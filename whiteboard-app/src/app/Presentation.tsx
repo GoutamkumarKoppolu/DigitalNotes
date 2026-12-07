@@ -27,11 +27,15 @@ export function Presentation({
       ),
   )
   const [index, setIndex] = useState(0)
+  // Where the user was: the centre of the view and the zoom (the canvas size changes on the
+  // way back, so a raw scroll position would land somewhere else).
   const view = useRef(
     api
-      ? (({ scrollX, scrollY, zoom }) => ({ scrollX, scrollY, zoom }))(
-          api.getAppState(),
-        )
+      ? (({ scrollX, scrollY, zoom, width, height }) => ({
+          x: width / 2 / zoom.value - scrollX,
+          y: height / 2 / zoom.value - scrollY,
+          zoom,
+        }))(api.getAppState())
       : null,
   )
 
@@ -78,7 +82,28 @@ export function Presentation({
     const exit = () => {
       if (done) return
       done = true
-      if (api && view.current) api.updateScene({ appState: view.current }) // back where you were
+      const back = view.current
+      if (api && back) {
+        const restore = () => {
+          const { width, height } = api.getAppState()
+          api.updateScene({
+            appState: {
+              zoom: back.zoom,
+              scrollX: width / 2 / back.zoom.value - back.x,
+              scrollY: height / 2 / back.zoom.value - back.y,
+            },
+          })
+        }
+        restore()
+        // Leaving full screen and showing the sidebar resize the canvas a moment later.
+        let size = ''
+        const unsubscribe = api.onChange((_, st) => {
+          if (`${st.width}x${st.height}` === size) return
+          size = `${st.width}x${st.height}`
+          restore()
+        })
+        setTimeout(unsubscribe, 1500)
+      }
       if (document.fullscreenElement)
         void document.exitFullscreen().catch(() => undefined)
       onExit()
