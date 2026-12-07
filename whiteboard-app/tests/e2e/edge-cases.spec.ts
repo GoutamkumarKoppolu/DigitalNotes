@@ -88,7 +88,7 @@ test('EC-03 after browser data is cleared, the welcome screen offers Open from G
   const cleared = await browser.newContext({ ignoreHTTPSErrors: true })
   const fresh = await cleared.newPage()
   await fresh.goto(page.url())
-  await expect(fresh.getByRole('heading', { name: 'Whiteboard' })).toBeVisible()
+  await expect(fresh.getByRole('heading', { name: 'InkVault' })).toBeVisible()
   await expect(
     fresh.getByRole('button', { name: 'Open from GitHub' }),
   ).toBeVisible()

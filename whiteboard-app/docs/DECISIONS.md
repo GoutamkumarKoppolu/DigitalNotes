@@ -2,6 +2,11 @@
 
 Newest first. Format: date · decision · why.
 
+## 2026-12-07 · App name InkVault, MIT licence (human decisions D1 and licence)
+- **D1:** the app is called **InkVault**: `APP_NAME = "InkVault"`, `APP_ID = "inkvault"` (the marker `app` field in synced repos). It was changed before anyone synced, so no repo has the old id. Internal names stay as they are: the IndexedDB name, the `.whiteboard/` folder in repos (part of the file format) and the `whiteboard-app/` source folder.
+- **Licence:** MIT, copyright Goutam Kumar Koppolu (`LICENSE` at the repo root).
+- **D2** (domain): start on `*.pages.dev`. **D5** (PAT mode): not built for v1 (recommended; not yet confirmed by the human).
+
 ## 2026-12-04 · Phase 5 (hardening) implementation decisions
 - **Secret warning (SEC-18)** checks notes and live canvas text against a short list of well-known token shapes: AWS key ids, GitHub tokens and fine-grained PATs, `sk-` API keys, Slack, Google API keys, and PEM private keys. It is a warning in the sync preview, listing the pages; the user can cancel or push. It is deliberately not a full secret scanner.
 - **Storage full (NF-05):** a failed save no longer throws. The save indicator shows "Not saved", the scene and notes stay in memory, and the next change retries. A banner offers "Download this page" (an `.excalidraw` from the in-memory scene, so nothing unsaved is lost), "Export workspace (.zip)" and "Save to GitHub". The last two read stored data, and the banner says so.

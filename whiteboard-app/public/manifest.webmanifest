@@ -1,6 +1,6 @@
 {
-  "name": "Whiteboard",
-  "short_name": "Whiteboard",
+  "name": "InkVault",
+  "short_name": "InkVault",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

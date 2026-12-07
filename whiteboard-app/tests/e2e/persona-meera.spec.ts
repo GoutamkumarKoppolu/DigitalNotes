@@ -128,7 +128,7 @@ test('P3-02 bring boards in and out (byte-identical zip round trip)', async ({
     .getByRole('dialog')
     .getByRole('button', { name: 'Delete workspace' })
     .click()
-  await expect(page.getByRole('heading', { name: 'Whiteboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'InkVault' })).toBeVisible()
   await page.getByLabel('Choose a workspace zip').setInputFiles(zipPath)
   await waitForCanvas(page)
 

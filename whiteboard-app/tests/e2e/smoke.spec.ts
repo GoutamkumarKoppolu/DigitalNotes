@@ -3,7 +3,7 @@ import { expect, test } from './fixtures'
 // Exact security headers are asserted in headers.spec.ts.
 test('the app loads', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Whiteboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'InkVault' })).toBeVisible()
 })
 
 test.describe('CSP blocks foreign hosts', () => {
