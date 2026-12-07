@@ -1,4 +1,4 @@
-# Whiteboard
+# InkVault
 
 A free, open-source, privacy-first whiteboard for notes, diagrams and system designs. It runs
 entirely in your browser. There is no account to create, and no server keeps your work.
@@ -59,4 +59,4 @@ GitHub's "Report a vulnerability" button on this repo, not in a public issue.
 
 ## Licence
 
-MIT. Drawing is powered by [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT).
+MIT (see [LICENSE](LICENSE)). Drawing is powered by [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT).

@@ -314,7 +314,7 @@ interface BodyProps {
 }
 
 const SAFETY_LABEL: Record<Safety['status'], string> = {
-  marker: 'Whiteboard repo ✅',
+  marker: 'InkVault repo ✅',
   empty: 'Empty repo ✅',
   fresh: 'Fresh repo ✅',
   refused: 'Has other files ❌',

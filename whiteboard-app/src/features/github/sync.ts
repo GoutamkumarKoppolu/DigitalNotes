@@ -407,7 +407,7 @@ export async function pushSync(
     // The Git Data API fails on empty repos: initialise with the marker via the Contents API.
     assertWritablePath(MARKER, workspace.slug, false)
     await gh.request('PUT', `${base}/contents/${MARKER}`, {
-      message: `Set up ${workspace.name} for Whiteboard`,
+      message: `Set up ${workspace.name} for InkVault`,
       content: toB64(plan.files[MARKER]),
       branch,
     })

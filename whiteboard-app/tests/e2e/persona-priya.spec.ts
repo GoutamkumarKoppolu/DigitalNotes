@@ -28,7 +28,7 @@ test('P1-01 first visit, no account', async ({ page }) => {
     }
   })
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Whiteboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'InkVault' })).toBeVisible()
   await expect(page.getByText(/sign in|log in/i)).toHaveCount(0)
   await page.getByLabel('Name your workspace').fill('Placement Prep')
   await page.getByRole('button', { name: 'Create' }).click()

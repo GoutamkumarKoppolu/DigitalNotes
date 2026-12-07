@@ -30,4 +30,4 @@ export function workspaceReadme(
 
 /** Created only when the repo has no README; never modified afterwards (GH-15). */
 export const rootReadme = () =>
-  `# Whiteboard notes\n\nThis repository stores boards made with ${APP_NAME}, under \`workspaces/\`.\nThe app only ever writes to \`workspaces/\` and \`.whiteboard/\`.\n`
+  `# InkVault notes\n\nThis repository stores boards made with ${APP_NAME}, under \`workspaces/\`.\nThe app only ever writes to \`workspaces/\` and \`.whiteboard/\`.\n`

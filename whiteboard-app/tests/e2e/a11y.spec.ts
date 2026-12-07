@@ -21,9 +21,7 @@ for (const theme of ['light', 'dark'] as const) {
     test.setTimeout(120_000) // four full-page axe audits
     await page.emulateMedia({ colorScheme: theme })
     await page.goto('/')
-    await expect(
-      page.getByRole('heading', { name: 'Whiteboard' }),
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'InkVault' })).toBeVisible()
     await audit(page, 'welcome')
 
     await createWorkspace(page, 'Placement Prep')
