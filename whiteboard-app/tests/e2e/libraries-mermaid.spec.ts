@@ -103,6 +103,9 @@ test('"Browse libraries" opens the bundled community libraries; an added one sta
     )
     .toBe(true)
 
+  // Let font downloads started by the panels finish, so the reload doesn't abort them (Firefox
+  // logs an aborted download as an error), as waitForCanvas does.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await page.reload()
   await waitForCanvas(page)
   await more(page, 'Community libraries…')
