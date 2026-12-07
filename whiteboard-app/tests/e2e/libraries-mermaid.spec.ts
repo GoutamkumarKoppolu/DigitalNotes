@@ -142,3 +142,61 @@ test('cloud services come with AWS, Azure and Google Cloud names', async ({
       .toBe(true)
   }
 })
+
+test('Shapes tab: every shape has a visible name, grouped; click or drag adds it', async ({
+  page,
+}) => {
+  await createWorkspace(page, 'System design')
+  await page.evaluate(() =>
+    window.__wb
+      .getCanvasApi()
+      ?.toggleSidebar({ name: 'default', tab: 'shapes', force: true }),
+  )
+  const panel = page.locator('.shapes-panel')
+  const databases = panel.getByRole('list', { name: 'Databases & storage' })
+  await expect(databases.getByText('Database (SQL)')).toBeVisible()
+  await expect(
+    panel.getByRole('list', { name: 'Networking & edge' }).getByText('Router'),
+  ).toBeVisible()
+  await expect(databases.locator('img').first()).toBeVisible() // a drawn preview
+
+  // Search reaches the collapsed provider sets too.
+  await panel.getByRole('searchbox', { name: 'Search shapes' }).fill('lambda')
+  await panel.getByRole('button', { name: 'Add AWS Lambda' }).click()
+  await expect
+    .poll(async () =>
+      (await sceneElements(page)).some((e) => e.text === 'AWS Lambda'),
+    )
+    .toBe(true)
+
+  // Drag onto the board, like the Library panel. The drag events are sent directly: Playwright's
+  // mouse drag carries no drag data in WebKit. This still runs our drag data through
+  // Excalidraw's own drop handling.
+  await panel
+    .getByRole('searchbox', { name: 'Search shapes' })
+    .fill('object storage')
+  const before = (await sceneElements(page)).length
+  await page.evaluate(() => {
+    const tile = document.querySelector('[aria-label="Add Object storage"]')
+    const board = document.querySelector('.excalidraw canvas.interactive')
+    if (!tile || !board) throw new Error('missing tile or board')
+    const data = new DataTransfer()
+    tile.dispatchEvent(
+      new DragEvent('dragstart', { dataTransfer: data, bubbles: true }),
+    )
+    const r = board.getBoundingClientRect()
+    for (const type of ['dragover', 'drop'])
+      board.dispatchEvent(
+        new DragEvent(type, {
+          dataTransfer: data,
+          bubbles: true,
+          cancelable: true,
+          clientX: r.left + r.width / 2,
+          clientY: r.top + r.height / 2,
+        }),
+      )
+  })
+  await expect
+    .poll(async () => (await sceneElements(page)).length)
+    .toBeGreaterThan(before)
+})

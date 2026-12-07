@@ -117,7 +117,9 @@ export const useApp = create<State>((set, get) => ({
           set({ pendingGitHub: pending ?? 'sync', openTarget: saved })
       } else
         get().notify(
-          "GitHub didn't connect. Nothing changed; you can try again.",
+          result && typeof result === 'object'
+            ? result.error
+            : "GitHub didn't connect. Nothing changed; you can try again.",
           'error',
         )
     }

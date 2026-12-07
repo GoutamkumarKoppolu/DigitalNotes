@@ -200,8 +200,26 @@ export const callback: Handler = async ({ request, env }) => {
     readCookie(request, env, OAUTH_COOKIE),
   )
   const state = params.get('state') ?? ''
-  if (!saved || saved.exp < Date.now() || !timingSafeEqual(saved.state, state))
+  if (
+    !saved ||
+    saved.exp < Date.now() ||
+    !timingSafeEqual(saved.state, state)
+  ) {
+    // GitHub's own return after the user picked repos for the app, when the GitHub App still has
+    // "Request user authorization (OAuth) during installation" on (it then comes here, not to the
+    // Setup URL). We started no login, so the code is never exchanged; the app just reopens its
+    // dialog. Only a numeric id and a known action are passed on.
+    const installation = params.get('installation_id') ?? ''
+    const action = params.get('setup_action') ?? ''
+    if (/^\d{1,20}$/.test(installation) && /^(install|update)$/.test(action)) {
+      log('callback', 302, 'installation')
+      return redirect(
+        `/?installation_id=${installation}&setup_action=${action}`,
+        [clear],
+      )
+    }
     return fail('state')
+  }
   const code = params.get('code')
   if (!code) return fail('denied')
   let res

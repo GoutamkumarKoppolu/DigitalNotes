@@ -170,6 +170,16 @@ Newest first. Format: date · decision · why.
 - **Settings change:** "Request user authorization (OAuth) during installation" is now **Off**. With it on, GitHub locks the Setup URL and sends installs to the login callback without our `state`. The callback rightly refuses that (AUTH-02), so the user saw "GitHub didn't connect".
 - **Skipped:** creating repos from the app. That needs the GitHub "Administration" permission, which is too broad (spec §11 least privilege).
 
+## 2026-12-07 · Repo-access return works with either GitHub App setting; clearer sign-in errors (human report)
+- **Report:** after giving repo access, the user saw "GitHub didn't connect".
+  - Cause: while "Request user authorization (OAuth) during installation" is still on, GitHub sends the user to `/api/auth/callback` (with `code`, `installation_id` and `setup_action`) instead of the Setup URL.
+  - There is no `state` of ours, so the callback correctly refused it (AUTH-02).
+- **Decision:** when the state check fails but the request carries a numeric `installation_id` and `setup_action` of `install` or `update`, the callback redirects to `/?installation_id=…&setup_action=…`. The app's normal return handling then reopens the dialog.
+  - **The code is never exchanged.** No login was started, so the state, PKCE and secret checks are unchanged, and no token is created.
+  - Only those two validated values are passed on. Turning the GitHub App option off (config doc) is still recommended.
+- **Errors:** the toast now says which failure happened (took too long or another tab, cancelled, GitHub unreachable, GitHub refused, or the site's GitHub settings incomplete). Before, there was one generic message.
+- **Guidance:** the Save dialog's repo step shows two guides, "Use a repo you already have" and "Create a new repo". The second ticks off its steps: the GitHub tab opened, then you came back to this tab. The Connect step lists what happens next.
+
 ## 2026-12-07 · Community libraries, cloud-services shapes and a Mermaid cheat sheet (human request)
 - **Problem:** The Library panel's "Browse libraries" opened libraries.excalidraw.com in a new tab. Its "add to app" step makes Excalidraw download the library from that site. That host is not allowed (spec §0.2 rule 2, CSP `connect-src`), so adding a library could never work.
 - **Decision: bundle the libraries.** Libraries from `excalidraw/excalidraw-libraries` (MIT) are copied, at a pinned commit, to `public/libraries/` by `npm run libraries` (dev-time only). The app fetches them from its own origin, one file at a time, only when the user adds one. "Browse libraries" now opens our **Community libraries** window instead of the external site. Each card shows a "Community" badge and the library's authors. They are not precached for offline use; an added library is saved with the user's library.
@@ -181,3 +191,13 @@ Newest first. Format: date · decision · why.
 - **Mermaid cheat sheet:** examples checked in the browser. Only flowcharts and sequence diagrams become editable shapes with Excalidraw 0.18 (`@excalidraw/mermaid-to-excalidraw` 2.2.2 with Mermaid 11). Class, ER and state diagrams fail its conversion (for example "DOM Node with id classId-… not found"), as do flowcharts with subgraphs, and come in as a picture. Excalidraw's own dialog text says class diagrams work, but they do not. The cheat sheet says so, and lists class, ER, state, pie, Gantt, mind map and timeline under "come in as a picture". It also has the flowchart shape, connection and direction syntax.
   - **Try it** opens Excalidraw's Mermaid dialog with the example filled in, through its `mermaid-to-excalidraw` localStorage key. That is an internal of Excalidraw 0.18; the E2E test inserts every example and fails if it changes.
 - **Size:** 4.9 MB of library files in the repo and on Pages. Each user downloads only what they add.
+
+## 2026-12-07 · Shapes tab: built-in shapes with names, grouped (human request)
+- **Problem:** Excalidraw's Library panel shows items as unnamed thumbnails, in only two sections ("Personal" and "Excalidraw Library"). Built-in shapes were hard to tell apart.
+- **Decision:** a **Shapes** tab is added to the board's default sidebar (Excalidraw's `DefaultSidebar.TabTriggers` and `Sidebar.Tab`).
+  - Every built-in shape is shown with a preview and its name.
+  - The sections are Flowchart, Clients & devices, Networking & edge, Compute & services, Databases & storage, Messaging & events, Integrations, Observability, UML, ER diagrams, Annotations, and Cloud services. The AWS, Azure and Google Cloud name sets start collapsed.
+  - A search box covers every section.
+  - Click adds a shape. Dragging uses Excalidraw's own library drag data (`application/vnd.excalidrawlib+json`), so the drop works like the Library panel.
+- **Library tab:** it now holds only the user's own items and added community libraries.
+- **Unchanged:** shape ids and catalogue names (`shapes.ts`), so saved boards and the command palette are unaffected. The grouping is display-only (`shapeSections.ts`); a unit test checks every shape appears exactly once.

@@ -1,9 +1,11 @@
 import {
   CaptureUpdateAction,
+  DefaultSidebar,
   Excalidraw,
   hashElementsVersion,
   MainMenu,
   restoreElements,
+  Sidebar,
   WelcomeScreen,
 } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
@@ -28,7 +30,11 @@ import {
 } from './api'
 import { pageLinksOf, parsePageLink } from './links'
 import { TEMPLATES } from './templates'
-import { BUILTIN_PREFIX, builtinLibrary } from './shapes'
+import { BUILTIN_PREFIX } from './shapes'
+import { ShapesPanel } from './ShapesPanel'
+
+/** The sidebar tab with the built-in shapes, named and grouped (ShapesPanel). */
+export const SHAPES_TAB = 'shapes'
 
 const SAVE_DEBOUNCE_MS = 400 // ≤ 1 s (F-PR-05)
 
@@ -123,7 +129,9 @@ export default function Canvas({
           LibraryItems | undefined) ?? []
       if (!cancelled)
         await api.updateLibrary({
-          libraryItems: [...builtinLibrary(), ...saved],
+          // Built-in shapes live in the Shapes tab, with names; the Library tab keeps the
+          // user's own items and the community libraries they added.
+          libraryItems: saved,
           merge: false,
         })
       if (cancelled) return
@@ -245,6 +253,16 @@ export default function Canvas({
           tools: { image: false },
         }}
       >
+        <DefaultSidebar>
+          <DefaultSidebar.TabTriggers>
+            <Sidebar.TabTrigger tab={SHAPES_TAB} title="Shapes">
+              <I.Diagram />
+            </Sidebar.TabTrigger>
+          </DefaultSidebar.TabTriggers>
+          <Sidebar.Tab tab={SHAPES_TAB}>
+            {api && <ShapesPanel api={api} />}
+          </Sidebar.Tab>
+        </DefaultSidebar>
         <MainMenu>
           <MainMenu.DefaultItems.SaveAsImage />
           <MainMenu.DefaultItems.ChangeCanvasBackground />
@@ -276,7 +294,7 @@ export default function Canvas({
               )}
               <WelcomeScreen.Center.MenuItem
                 onSelect={() =>
-                  api?.toggleSidebar({ name: 'default', tab: 'library' })
+                  api?.toggleSidebar({ name: 'default', tab: SHAPES_TAB })
                 }
                 icon={<I.Library />}
               >
