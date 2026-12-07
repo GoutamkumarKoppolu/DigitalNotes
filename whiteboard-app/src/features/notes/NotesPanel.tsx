@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../../app/store'
+import { Close } from '../../app/ui/icons'
 import { db } from '../../storage/db'
 import { savePage } from '../../storage/repo'
 import { MarkdownView, toggleTask } from './markdown'
@@ -22,6 +23,7 @@ export default function NotesPanel({
     [],
   )
   const openPage = useApp((s) => s.openPage)
+  const toggleNotes = useApp((s) => s.toggleNotes)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const pending = useRef<string | null>(null)
 
@@ -112,6 +114,16 @@ export default function NotesPanel({
           ))}
         </div>
       )}
+      <div className="notes-head">
+        <strong>Page notes</strong>
+        <button
+          className="icon-btn"
+          aria-label="Hide page notes"
+          onClick={toggleNotes}
+        >
+          <Close />
+        </button>
+      </div>
       <div className="notes-tabs" role="tablist" aria-label="Notes view">
         <button
           role="tab"
@@ -132,7 +144,9 @@ export default function NotesPanel({
         <textarea
           className="notes-editor"
           aria-label="Notes (Markdown)"
-          placeholder="Write notes in Markdown…  # heading, - [ ] task, ```code```"
+          placeholder={
+            'Notes for this page, saved as you type.\n\nYou can use:\n# A heading\n- [ ] A checklist item\n**bold** and `code`\n\nSwitch to Preview to see it formatted.'
+          }
           value={markdown}
           readOnly={readOnly}
           onChange={(e) => update(e.target.value)}

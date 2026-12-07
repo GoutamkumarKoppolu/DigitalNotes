@@ -148,6 +148,6 @@ test('SEC-T07 malicious imports are rejected with a clear message', async ({
   expect(links).toEqual([null])
 
   // Still responsive.
-  await page.getByRole('button', { name: '+ Add page' }).click()
+  await page.getByRole('button', { name: 'Add page' }).click()
   await expect(page.locator('.page-list li')).toHaveCount(4)
 })

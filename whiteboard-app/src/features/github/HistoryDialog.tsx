@@ -274,9 +274,6 @@ export default function HistoryDialog({ onClose }: { onClose: () => void }) {
           />
         </section>
       )}
-      <div className="modal-actions">
-        <button onClick={onClose}>Close</button>
-      </div>
     </Modal>
   )
 }

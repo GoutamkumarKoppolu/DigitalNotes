@@ -13,6 +13,8 @@ interface State {
   pageId?: string
   theme: Theme
   notesOpen: boolean
+  /** The workspaces-and-pages sidebar; a drawer over the board on narrow screens. */
+  sidebarOpen: boolean
   saveState: SaveState
   /** NF-05: set by a failed save, cleared only by a successful one (retries pass through 'saving'). */
   saveFailed: boolean
@@ -35,6 +37,7 @@ interface State {
   createWorkspace(name: string): Promise<void>
   setTheme(theme: Theme): void
   toggleNotes(): void
+  setSidebarOpen(open: boolean): void
   setSaveState(s: SaveState): void
   notify(text: string, kind?: 'info' | 'error'): void
   clearNotice(): void
@@ -63,6 +66,7 @@ export const useApp = create<State>((set, get) => ({
     ? 'dark'
     : 'light',
   notesOpen: true,
+  sidebarOpen: window.matchMedia?.('(min-width: 901px)').matches ?? true,
   saveState: 'idle',
   saveFailed: false,
   reloadToken: 0,
@@ -140,6 +144,8 @@ export const useApp = create<State>((set, get) => ({
     set({ theme })
     void remember('theme', theme)
   },
+
+  setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
 
   toggleNotes() {
     const notesOpen = !get().notesOpen

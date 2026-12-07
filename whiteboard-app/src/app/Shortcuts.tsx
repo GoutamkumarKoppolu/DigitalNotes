@@ -3,6 +3,50 @@ import { Modal } from './ui/Modal'
 
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
+// Plain-language guide: what each feature does and where to find it (no learning curve).
+const GUIDE: [string, string][] = [
+  [
+    'Draw',
+    'Pick a shape, arrow, pen or text in the toolbar at the top of the board, then drag on the board. Press Esc to go back to selecting.',
+  ],
+  [
+    'Ready-made shapes',
+    'Library (top right of the board) has flowchart and system-design shapes: databases, load balancers, queues and more. Click one to add it.',
+  ],
+  [
+    'Templates',
+    'In the sidebar, Template starts a new page with a ready layout. You see a preview of each one first.',
+  ],
+  [
+    'Images',
+    'Insert image in the top bar, or paste (Ctrl+V) or drag a picture onto the board. Location data is removed automatically.',
+  ],
+  [
+    'Page notes',
+    'The Notes button opens notes for the page, with headings, checklists and code. They are saved with the page.',
+  ],
+  [
+    'Search',
+    'The search button finds text on every page, including words inside images.',
+  ],
+  [
+    'Export and Import',
+    'Export saves a page as PNG, SVG or PDF, or the whole workspace as a .zip backup. Import opens those files again.',
+  ],
+  [
+    'Save to GitHub (optional)',
+    'Keeps a copy of a workspace in a GitHub repo you choose: a backup with history that you can open on another device.',
+  ],
+  [
+    'Present',
+    'More → Present shows your frames (press F to draw one) as full-screen slides.',
+  ],
+  [
+    'Your data',
+    'Everything is saved in this browser as you work. Nothing is sent anywhere unless you save to GitHub.',
+  ],
+]
+
 // F-PR-03 (spec §13.2).
 const SHORTCUTS: [string, string][] = [
   [`${mod}+K`, 'All commands (insert any shape by name)'],
@@ -18,7 +62,17 @@ const SHORTCUTS: [string, string][] = [
 
 export function Shortcuts({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="Keyboard shortcuts" onClose={onClose}>
+    <Modal title="Help & keyboard shortcuts" onClose={onClose}>
+      <h3 className="help-heading">How to…</h3>
+      <dl className="guide">
+        {GUIDE.map(([term, how]) => (
+          <div key={term}>
+            <dt>{term}</dt>
+            <dd>{how}</dd>
+          </div>
+        ))}
+      </dl>
+      <h3 className="help-heading">Keyboard shortcuts</h3>
       <table className="shortcuts">
         <tbody>
           {SHORTCUTS.map(([keys, action]) => (
@@ -41,9 +95,6 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
           }}
         >
           Drawing shortcuts…
-        </button>
-        <button className="primary" onClick={onClose} autoFocus>
-          Close
         </button>
       </div>
     </Modal>

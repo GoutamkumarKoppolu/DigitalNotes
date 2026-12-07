@@ -176,7 +176,7 @@ test('P1-09 redact before sharing: pixels changed, original deleted', async ({
 
 test('P1-10 templates and tags', async ({ page }) => {
   await createWorkspace(page, 'Placement Prep')
-  await page.getByRole('button', { name: '+ From template…' }).click()
+  await page.getByRole('button', { name: 'From template…' }).click()
   await page
     .getByRole('dialog', { name: 'New page from template' })
     .getByRole('button', { name: 'Cornell notes' })
@@ -322,7 +322,7 @@ test('P2-07 system design toolkit: template, command palette and shape library',
   page,
 }) => {
   await createWorkspace(page, 'Payments Platform Design')
-  await page.getByRole('button', { name: '+ From template…' }).click()
+  await page.getByRole('button', { name: 'From template…' }).click()
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'System design' })
@@ -381,7 +381,7 @@ test('P3-08 hand-outs: PDF of all pages in order, and a .excalidraw file', async
       },
     ] as never)
   })
-  await page.getByRole('button', { name: '+ From template…' }).click()
+  await page.getByRole('button', { name: 'From template…' }).click()
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Flowchart' })
@@ -437,7 +437,7 @@ test('EC-08 OCR on a 20-image page runs in the background, shows progress, and c
   await expect(status).toContainText('/20', { timeout: 60_000 })
 
   // The UI stays responsive while OCR runs.
-  await page.getByRole('button', { name: '+ Add page' }).click()
+  await page.getByRole('button', { name: 'Add page' }).click()
   await expect(page.locator('.page-list li')).toHaveCount(2)
 
   await status.getByRole('button', { name: 'Cancel' }).click()

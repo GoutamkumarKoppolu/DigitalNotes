@@ -1,6 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { Close } from './icons'
 
-/** Native <dialog>: focus trap, Esc to close and inert background come from the browser. */
+/**
+ * Native <dialog>: focus trap, Esc to close and inert background come from the browser.
+ * Every dialog has a visible close button, so no step is a dead end.
+ */
 export function Modal({
   title,
   onClose,
@@ -24,7 +28,12 @@ export function Modal({
       onClose={onClose}
       onCancel={onClose}
     >
-      <h2 id="modal-title">{title}</h2>
+      <div className="modal-header">
+        <h2 id="modal-title">{title}</h2>
+        <button className="icon-btn" aria-label="Close" onClick={onClose}>
+          <Close />
+        </button>
+      </div>
       {children}
     </dialog>
   )

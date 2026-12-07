@@ -51,9 +51,6 @@ export function SearchDialog({
           <li className="muted">Nothing found.</li>
         )}
       </ul>
-      <div className="modal-actions">
-        <button onClick={onClose}>Close</button>
-      </div>
     </Modal>
   )
 }

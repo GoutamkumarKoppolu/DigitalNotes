@@ -46,7 +46,7 @@ async function syncAgain(page: Page) {
 
 async function addPage(page: Page, title: string) {
   const count = await page.locator('.page-list li').count()
-  await page.getByRole('button', { name: '+ Add page' }).click()
+  await page.getByRole('button', { name: 'Add page' }).click()
   await expect(page.locator('.page-list li')).toHaveCount(count + 1)
   const last = page.locator('.page-list li').last()
   await last.getByLabel(/Actions for/).click()

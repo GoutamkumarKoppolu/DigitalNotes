@@ -189,7 +189,6 @@ export default function OpenDialog({
             >
               Manage repo access
             </a>
-            <button onClick={onClose}>Close</button>
           </div>
         </>
       )}
@@ -211,9 +210,6 @@ export default function OpenDialog({
             ))}
           </ul>
           {!step.list.length && <p>This repo has no workspaces yet.</p>}
-          <div className="modal-actions">
-            <button onClick={onClose}>Close</button>
-          </div>
         </>
       )}
       {step.name === 'exists' && (
@@ -257,9 +253,6 @@ export default function OpenDialog({
       {step.name === 'error' && (
         <>
           <p role="alert">{step.message}</p>
-          <div className="modal-actions">
-            <button onClick={onClose}>Close</button>
-          </div>
         </>
       )}
     </Modal>
