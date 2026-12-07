@@ -4,4 +4,4 @@ export const APP_ID = 'inkvault'
 // Spec §12: the Privacy page links to the source code.
 export const SOURCE_URL: string =
   import.meta.env.VITE_SOURCE_URL ??
-  'https://github.com/GoutamkumarKoppolu/DigitalNotes'
+  'https://github.com/GoutamkumarKoppolu/inkVault'
