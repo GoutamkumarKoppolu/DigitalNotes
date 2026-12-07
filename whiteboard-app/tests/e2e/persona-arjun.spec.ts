@@ -134,8 +134,13 @@ test('P2-01 flowchart connectors stay attached when a shape moves', async ({
   const c = await centerOf(page, fraudId)
   await page.mouse.move(c.x, c.y)
   await page.mouse.down()
-  await page.mouse.move(c.x + 100, c.y, { steps: 5 })
-  await page.mouse.move(c.x + 200, c.y, { steps: 5 })
+  // Move like a hand does: small steps a frame apart. WebKit drops moves sent in one burst,
+  // which ended the drag short in CI.
+  for (let dx = 10; dx <= 200; dx += 10) {
+    await page.mouse.move(c.x + dx, c.y)
+    await page.waitForTimeout(16)
+  }
+  await page.waitForTimeout(200)
   await page.mouse.up()
 
   // Excalidraw applies the last pointer moves on the next frames; wait for the drag to land.
