@@ -222,6 +222,29 @@ export function insertLibraryItem(
 export const openMermaid = (api: ExcalidrawImperativeAPI) =>
   api.updateScene({ appState: { openDialog: { name: 'ttd', tab: 'mermaid' } } })
 
+// shortcut: Excalidraw 0.18 reads the dialog's starting text from this localStorage key
+// (EDITOR_LS_KEYS.MERMAID_TO_EXCALIDRAW); the cheat-sheet E2E test fails if an upgrade renames it.
+const MERMAID_TEXT_KEY = 'mermaid-to-excalidraw'
+
+/** Open the Mermaid dialog with an example already typed in, so its live preview shows it. */
+export function openMermaidWith(api: ExcalidrawImperativeAPI, text: string) {
+  try {
+    localStorage.setItem(MERMAID_TEXT_KEY, JSON.stringify(text))
+  } catch {
+    // Storage blocked: the dialog still opens, with its own default text.
+  }
+  openMermaid(api)
+}
+
+/** Add a library file (served from our own origin) to the Library panel and show it. */
+export const addLibrary = (api: ExcalidrawImperativeAPI, file: Blob) =>
+  api.updateLibrary({
+    libraryItems: file,
+    merge: true,
+    openLibraryMenu: true,
+    defaultStatus: 'published',
+  })
+
 /** F-DG-04: tidy the selection (or the whole page) as one undoable step. */
 export function applyAutoLayout(
   api: ExcalidrawImperativeAPI,

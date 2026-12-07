@@ -64,6 +64,9 @@ Vite + React + TS strict, ESLint/Prettier, Vitest, Playwright (3 browsers), CSP 
 - Images that come from zips or GitHub are hash-checked but not re-encoded or magic-byte-checked. Images imported locally are always re-encoded.
 - The "empty repo" safety status treats any 404 on `contents/` as empty. A stricter check would confirm with `git/ref` (409 "Git Repository is empty").
 
+## 2026-12-07 · Libraries, cloud shapes, Mermaid cheat sheet
+28 system-design and flowchart community libraries are bundled behind "Browse libraries" (logo sets skipped). There are 80 cloud-service shapes with generic, AWS, Azure and Google Cloud names. The Mermaid cheat sheet has a Try it button per example. See DECISIONS 2026-12-07. To refresh the libraries: `npm run libraries`, after reviewing any additions to `scripts/community-libraries.json`.
+
 ## 2026-12-07 · Repo access without tab juggling
 "Give InkVault access" now opens GitHub in the same tab, and GitHub returns the user to the dialog. A single new repo goes straight to the push preview. "Create new repo" opens GitHub's form filled in. The repo list refreshes when the user comes back to the tab. See DECISIONS 2026-12-07. **Human step:** in both GitHub Apps, turn off "Request user authorization (OAuth) during installation", set the Setup URL, and turn on "Redirect on update" (config doc table).
 
