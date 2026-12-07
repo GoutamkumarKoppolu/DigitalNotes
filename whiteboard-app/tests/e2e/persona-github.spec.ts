@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { connectViaGitHub, createWorkspace, waitForCanvas } from './helpers'
 import { expect, MARKER, routeGitHub, test, type FakeGitHub } from './github'
 
@@ -66,6 +66,29 @@ async function writeNotes(page: Page, pageTitle: string, text: string) {
   await page.getByLabel('Notes (Markdown)').fill(text)
   await expect(page.locator('.save-state')).toHaveText('Saved locally')
   await page.waitForTimeout(600)
+}
+
+/**
+ * Stand in for GitHub's repo-access page: the click leaves for github.com (the guard fixture
+ * stops that navigation), the user ticks a repo there (`grant`) and saves, and GitHub sends
+ * them back to the app's setup URL with an installation_id. Going back is done with page.goto
+ * because WebKit under Playwright cannot follow an intercepted cross-site navigation.
+ */
+async function giveAccessOnGitHub(
+  page: Page,
+  button: Locator,
+  grant: () => void,
+) {
+  await Promise.all([
+    page.waitForRequest(
+      (r) =>
+        r.isNavigationRequest() && r.url().startsWith('https://github.com/'),
+    ),
+    button.click(),
+  ])
+  grant()
+  await page.goto('/?installation_id=1&setup_action=update')
+  await expect(page).not.toHaveURL(/installation_id/) // the app has started and tidied the URL
 }
 
 async function secondDevice(context: BrowserContext, github: FakeGitHub) {
@@ -224,11 +247,9 @@ test('P3-05 move a course to its own new, empty repo; nothing is deleted in the 
     ),
   ).toEqual([])
   await github.addRepo('meera/cloud-notes') // created by Meera on GitHub, no commits
-  github.grant(1, 'meera/cloud-notes')
-  await dialog(page).getByRole('button', { name: 'Refresh list' }).click()
-  await dialog(page)
-    .getByRole('button', { name: 'Use meera/cloud-notes' })
-    .click()
+  github.grant(1, 'meera/cloud-notes') // the app is installed on all her repos
+  // Coming back to the app's tab refreshes the list; the one new repo goes straight to the preview.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await dialog(page).getByRole('button', { name: 'Push' }).click()
   await expect(dialog(page).getByRole('status')).toContainText('Synced ✓')
 
@@ -362,11 +383,50 @@ test('an "Open in InkVault" link to a repo the app cannot see explains how to gi
   await expect(open.getByRole('alert')).toContainText(
     "can't see meera/private-notes",
   )
-  await expect(
-    open.getByRole('link', { name: 'Manage repo access' }),
-  ).toBeVisible()
   await expect(open.getByRole('button', { name: 'Try again' })).toBeVisible()
   expect(github.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
+
+  // Giving access happens on GitHub in this same tab; GitHub then sends the user back.
+  await giveAccessOnGitHub(
+    page,
+    open.getByRole('button', { name: 'Give InkVault access' }),
+    () => github.grant(1, 'meera/private-notes'),
+  )
+  await expect(open).toContainText('That workspace is no longer in this repo') // the link survived the trip
+  await expect(page).not.toHaveURL(/installation_id/)
+})
+
+test('giving access to a new repo on GitHub returns to the Save dialog with that repo ready to push', async ({
+  page,
+  github,
+}) => {
+  await github.addRepo('meera/courses', {
+    files: { '.whiteboard/repo.json': MARKER },
+  })
+  github.grant(1, 'meera/courses')
+  await createWorkspace(page, 'Cloud Course')
+  await openSync(page)
+  await connectViaGitHub(
+    page,
+    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
+  )
+  await expect(
+    dialog(page).getByRole('button', { name: 'Use meera/courses' }),
+  ).toBeVisible()
+
+  await github.addRepo('meera/cloud-notes') // created on GitHub; the app sees only chosen repos
+  await giveAccessOnGitHub(
+    page,
+    dialog(page).getByRole('button', { name: 'Give InkVault access' }),
+    () => github.grant(1, 'meera/cloud-notes'),
+  )
+  await expect(dialog(page)).toContainText('meera/cloud-notes') // the new repo, picked for you
+  await dialog(page).getByRole('button', { name: 'Push' }).click()
+  await expect(dialog(page).getByRole('status')).toContainText('Synced ✓')
+  expect(Object.keys(github.readHead('meera/cloud-notes'))).toContain(
+    '.whiteboard/repo.json',
+  )
+  await expect(page).not.toHaveURL(/installation_id/)
 })
 
 test('P3-07 conflicting edits: only the shared page conflicts; "Keep both" loses nothing', async ({

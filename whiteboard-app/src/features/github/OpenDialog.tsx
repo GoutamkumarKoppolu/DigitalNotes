@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '../../app/store'
 import { Modal } from '../../app/ui/Modal'
+import { APP_NAME } from '../../config'
 import {
   filesToWorkspace,
   type ImportedWorkspace,
 } from '../../format/serialize'
 import { db, type Link } from '../../storage/db'
 import { storeImportedWorkspace } from '../../storage/repo'
-import { connect, isConnected } from './auth'
+import { connect, isConnected, manageRepoAccess } from './auth'
 import { GitHubError } from './client'
 import { gh } from './local'
-import { INSTALL_URL } from './SyncDialog'
 import {
   checkRepo,
   downloadWorkspace,
@@ -69,6 +69,8 @@ export default function OpenDialog({
     })
 
   const start = useCallback(async () => {
+    // Read, not subscribed: clearing the target below must not restart the dialog without it.
+    const target = useApp.getState().openTarget
     if (!(await isConnected())) return setStep({ name: 'connect' })
     try {
       setStep({ name: 'loading', text: 'Loading your repos…' })
@@ -108,7 +110,7 @@ export default function OpenDialog({
     }
     // openWorkspace is a plain function declared below; it reads no changing state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, clearOpenTarget])
+  }, [clearOpenTarget])
 
   useEffect(() => {
     void Promise.resolve().then(start) // state is set once the checks finish, not during the effect
@@ -176,6 +178,15 @@ export default function OpenDialog({
     }
   }
 
+  // Back from another tab (e.g. GitHub, where access was given): look again.
+  const waiting = step.name === 'repos' || step.name === 'noAccess'
+  useEffect(() => {
+    if (!waiting) return
+    const onFocus = () => void start()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [waiting, start])
+
   return (
     <Modal title="Open from GitHub" onClose={onClose}>
       {step.name === 'loading' && <p role="status">{step.text}</p>}
@@ -222,14 +233,9 @@ export default function OpenDialog({
             <p>No repos with saved workspaces are shared with the app.</p>
           )}
           <div className="modal-actions">
-            <a
-              className="button"
-              href={INSTALL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Manage repo access
-            </a>
+            <button onClick={() => void manageRepoAccess('open')}>
+              Give {APP_NAME} access
+            </button>
           </div>
         </>
       )}
@@ -240,14 +246,9 @@ export default function OpenDialog({
             to that repo on GitHub, then try again.
           </p>
           <div className="modal-actions">
-            <a
-              className="button"
-              href={INSTALL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Manage repo access
-            </a>
+            <button onClick={() => void manageRepoAccess('open')}>
+              Give {APP_NAME} access
+            </button>
             <button className="primary" onClick={() => void start()}>
               Try again
             </button>
