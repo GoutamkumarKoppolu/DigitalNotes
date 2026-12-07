@@ -14,41 +14,70 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useApp } from '../../app/store'
 import { db } from '../../storage/db'
 import { savePage } from '../../storage/repo'
-import { assetToFile, setCanvasApi, toCanvasData } from './api'
+import {
+  addSkeletons,
+  assetToFile,
+  focusElement,
+  sceneOf,
+  setCanvasApi,
+  toCanvasData,
+  type Scene,
+} from './api'
+import { pageLinksOf, parsePageLink } from './links'
+import { TEMPLATES } from './templates'
 import { BUILTIN_PREFIX, builtinLibrary } from './shapes'
 
 const SAVE_DEBOUNCE_MS = 400 // ≤ 1 s (F-PR-05)
 
 /** Changes only when content changes, not on zoom/scroll (spec §8). */
-const signature = (api: ExcalidrawImperativeAPI) => {
-  const s = api.getAppState()
-  return `${hashElementsVersion(api.getSceneElementsIncludingDeleted())}|${s.viewBackgroundColor}|${s.gridModeEnabled}`
-}
+const signature = ({ elements, appState: s }: Scene) =>
+  `${hashElementsVersion(elements)}|${s.viewBackgroundColor}|${s.gridModeEnabled}`
 
 interface Props {
   pageId: string
   title: string
   readOnly: boolean
+  presenting?: boolean
   onFiles: (files: File[]) => void
 }
 
-export default function Canvas({ pageId, title, readOnly, onFiles }: Props) {
+export default function Canvas({
+  pageId,
+  title,
+  readOnly,
+  presenting = false,
+  onFiles,
+}: Props) {
   const theme = useApp((s) => s.theme)
   const setSaveState = useApp((s) => s.setSaveState)
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
   const savedSig = useRef<string | null>(null)
+  // The latest scene from onChange. Saving reads this, not the API: when the page is switched,
+  // Excalidraw has already torn its scene down by the time our cleanup runs.
+  const latest = useRef<Scene | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const flush = useCallback(async () => {
     clearTimeout(timer.current)
-    if (!api || savedSig.current === null || readOnly) return
-    const sig = signature(api)
+    const scene = latest.current
+    if (!scene || savedSig.current === null || readOnly) return
+    const sig = signature(scene)
     if (sig === savedSig.current) return
+    const before = savedSig.current
     savedSig.current = sig
     setSaveState('saving')
-    await savePage(pageId, { canvas: toCanvasData(api) })
-    setSaveState('saved')
-  }, [api, pageId, readOnly, setSaveState])
+    try {
+      await savePage(pageId, {
+        canvas: toCanvasData(scene),
+        links: pageLinksOf(scene.elements),
+      })
+      setSaveState('saved')
+    } catch {
+      // NF-05 (e.g. QuotaExceededError): the scene stays on screen and the next change retries.
+      savedSig.current = before
+      setSaveState('failed')
+    }
+  }, [pageId, readOnly, setSaveState])
 
   // Load the page into the scene once the canvas is ready.
   useEffect(() => {
@@ -77,7 +106,8 @@ export default function Canvas({ pageId, title, readOnly, onFiles }: Props) {
           fitToViewport: true,
           viewportZoomFactor: 0.9,
         })
-      savedSig.current = signature(api)
+      latest.current = sceneOf(api)
+      savedSig.current = signature(latest.current)
       const saved =
         ((await db.settings.get('library'))?.value as
           LibraryItems | undefined) ?? []
@@ -86,6 +116,18 @@ export default function Canvas({ pageId, title, readOnly, onFiles }: Props) {
           libraryItems: [...builtinLibrary(), ...saved],
           merge: false,
         })
+      if (cancelled) return
+      // A new page from a template, or a search result to show (F-WS-07, F-WS-06).
+      const pending = useApp.getState().takePendingCanvas(pageId)
+      const template = TEMPLATES.find((t) => t.id === pending?.templateId)
+      if (template) {
+        addSkeletons(api, template.build())
+        api.scrollToContent(undefined, {
+          fitToViewport: true,
+          viewportZoomFactor: 0.9,
+        })
+      }
+      if (pending?.elementId) focusElement(api, pending.elementId)
     })()
     return () => {
       cancelled = true
@@ -134,11 +176,25 @@ export default function Canvas({ pageId, title, readOnly, onFiles }: Props) {
         excalidrawAPI={setApi}
         theme={theme}
         name={title}
-        viewModeEnabled={readOnly}
+        viewModeEnabled={readOnly || presenting}
+        zenModeEnabled={presenting}
         aiEnabled={false}
         validateEmbeddable={() => false}
-        onChange={() => {
+        onLinkOpen={(element, event) => {
+          const target = parsePageLink(element.link)
+          if (!target) return // ordinary web links open as usual
+          event.preventDefault()
+          const app = useApp.getState()
+          if (app.pages.some((p) => p.id === target)) app.openPage(target)
+          else
+            app.notify(
+              'That page was deleted or belongs to another workspace.',
+              'error',
+            )
+        }}
+        onChange={(elements, appState, files) => {
           if (savedSig.current === null || readOnly) return
+          latest.current = { elements, appState, files }
           clearTimeout(timer.current)
           timer.current = setTimeout(() => void flush(), SAVE_DEBOUNCE_MS)
         }}

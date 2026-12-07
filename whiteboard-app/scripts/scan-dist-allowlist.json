@@ -29,5 +29,7 @@
   "oss-collab.excalidraw.com": "excalidraw.com collaboration backend; unused (no collaboration), CSP connect-src blocks it",
   "oss-ai.excalidraw.com": "excalidraw.com AI backend; unused (aiEnabled=false), CSP connect-src blocks it",
   "excalidraw-room-persistence.firebaseio.com": "excalidraw.com collaboration storage; unused, CSP connect-src blocks it",
-  "us-central1-excalidraw-room-persistence.cloudfunctions.net": "excalidraw.com library publishing; unused, CSP connect-src blocks it"
+  "us-central1-excalidraw-room-persistence.cloudfunctions.net": "excalidraw.com library publishing; unused, CSP connect-src blocks it",
+  "cdn.jsdelivr.net": "tesseract.js default asset URLs; the app passes self-hosted workerPath/corePath/langPath, and CSP connect-src blocks the CDN",
+  "opencollective.com": "donation link text inside tesseract.js; never fetched"
 }

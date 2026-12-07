@@ -12,6 +12,14 @@ import {
 
 // P1-06 — Priya studies on poor Wi-Fi (F-PR-04). Chromium only; see playwright.config.ts.
 
+// Offline, a font that was never used online has no cached copy; the service worker answers
+// with a network error and the browser falls back to a system font. WebKit logs that.
+test.use({
+  allowConsoleErrors: [
+    /Response served by service worker is an error|Cannot load \./,
+  ],
+})
+
 test('P1-06 offline study after one visit', async ({ page, context }) => {
   await createWorkspace(page, 'Placement Prep')
   // Let the service worker install and take control, then load the editor once more so the

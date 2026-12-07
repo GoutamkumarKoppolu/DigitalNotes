@@ -3,8 +3,10 @@ import { Modal } from './ui/Modal'
 
 const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
-// F-PR-03 (spec §13.2). Ctrl+K command palette and Ctrl+Shift+F search arrive in Phase 3.
+// F-PR-03 (spec §13.2).
 const SHORTCUTS: [string, string][] = [
+  [`${mod}+K`, 'All commands (insert any shape by name)'],
+  [`${mod}+Shift+F`, 'Search all pages'],
   [`${mod}+Alt+N`, 'New page'],
   [`${mod}+Alt+↑ / ↓`, 'Previous / next page'],
   [`${mod}+\\`, 'Toggle notes panel'],

@@ -4,6 +4,7 @@ import { FORMAT_VERSION } from '../../format/schema'
 import { workspaceDir, workspaceToFiles } from '../../format/serialize'
 import { stableStringify } from '../../format/stableJson'
 import { gitBlobSha } from '../../lib/gitBlob'
+import { ZIP_LIMITS } from '../io/zip'
 import { assertWritablePath } from '../../security/pathGuard'
 import type { Asset, Link, Page, Workspace } from '../../storage/db'
 import { GitHubError, type GitHub } from './client'
@@ -56,9 +57,13 @@ const refSchema = z.object({ object: z.object({ sha: z.string() }) })
 const treeSchema = z.object({
   sha: z.string(),
   tree: z.array(
-    z.object({ path: z.string(), type: z.string(), sha: z.string() }),
+    z.object({
+      path: z.string(),
+      type: z.string(),
+      sha: z.string(),
+      size: z.number().optional(),
+    }),
   ),
-  truncated: z.boolean().optional(),
 })
 const shaSchema = z.object({ sha: z.string() })
 const blobSchema = z.object({
@@ -99,6 +104,12 @@ export async function listGrantedRepos(gh: GitHub): Promise<RepoInfo[]> {
   return repos.sort((a, b) =>
     `${a.owner}/${a.name}`.localeCompare(`${b.owner}/${b.name}`),
   )
+}
+
+/** SEC-14: read fresh before every sync; a repo can be made public after it was linked. */
+export async function repoIsPrivate(gh: GitHub, owner: string, name: string) {
+  return repoSchema.parse(await gh.request('GET', repoPath(owner, name)))
+    .private
 }
 
 export type Safety =
@@ -158,9 +169,15 @@ const markerBytes = () =>
     }),
   )
 
+const TOO_BIG = new GitHubError(
+  'other',
+  'This repo holds more or bigger files than the app can safely open.',
+)
+
 /**
- * All blobs at a commit (GitHub resolves a commit sha to its tree), plus the tree's own sha.
- * Walks subtrees when GitHub truncates a big recursive listing (spec §10.9).
+ * The blobs at a commit (GitHub resolves a commit sha to its tree), plus the tree's own sha.
+ * Walks level by level so only the root listing and our own folders are read (SEC-03), and
+ * refuses before downloading anything over the import limits (SEC-08).
  */
 async function readTree(
   gh: GitHub,
@@ -169,23 +186,25 @@ async function readTree(
   commitSha: string,
 ): Promise<{ treeSha: string; files: Record<string, string> }> {
   const base = repoPath(owner, name)
-  const res = treeSchema.parse(
-    await gh.request('GET', `${base}/git/trees/${commitSha}?recursive=1`),
-  )
   const out: Record<string, string> = {}
-  if (!res.truncated) {
-    for (const e of res.tree) if (e.type === 'blob') out[e.path] = e.sha
-    return { treeSha: res.sha, files: out }
-  }
+  let total = 0
   const walk = async (sha: string, prefix: string) => {
     const level = treeSchema.parse(
       await gh.request('GET', `${base}/git/trees/${sha}`),
     )
     for (const e of level.tree) {
       const path = prefix + e.path
-      if (e.type === 'blob') out[path] = e.sha
-      // Only our folders are read (SEC-03).
-      else if (
+      if (e.type === 'blob') {
+        const size = e.size ?? 0
+        total += size
+        if (
+          size > ZIP_LIMITS.entryBytes ||
+          total > ZIP_LIMITS.totalBytes ||
+          Object.keys(out).length >= ZIP_LIMITS.entries
+        )
+          throw TOO_BIG
+        out[path] = e.sha
+      } else if (
         e.type === 'tree' &&
         (path === 'workspaces' ||
           path === '.whiteboard' ||
@@ -193,9 +212,9 @@ async function readTree(
       )
         await walk(e.sha, `${path}/`)
     }
+    return level.sha
   }
-  await walk(res.sha, '')
-  return { treeSha: res.sha, files: out }
+  return { treeSha: await walk(commitSha, ''), files: out }
 }
 
 async function readBlob(gh: GitHub, owner: string, name: string, sha: string) {
@@ -531,6 +550,55 @@ export async function downloadPage(
   const files: Record<string, Uint8Array> = {}
   for (const [path, sha] of Object.entries(remoteWorkspace))
     if (path.startsWith(`${pageDir}/`))
+      files[path] = await readBlob(gh, link.repoOwner, link.repoName, sha)
+  return files
+}
+
+const historySchema = z.array(
+  z.object({
+    sha: z.string(),
+    commit: z.object({
+      message: z.string(),
+      author: z.object({ date: z.string() }).nullable(),
+    }),
+  }),
+)
+
+/** F-GH-12: commits that changed this page (newest first). */
+export async function listPageHistory(
+  gh: GitHub,
+  link: Pick<Link, 'repoOwner' | 'repoName' | 'branch'>,
+  pageJsonPath: string,
+) {
+  const res = historySchema.parse(
+    await gh.request(
+      'GET',
+      `${repoPath(link.repoOwner, link.repoName)}/commits?path=${encodeURIComponent(pageJsonPath)}&sha=${encodeURIComponent(link.branch)}&per_page=30`,
+    ),
+  )
+  return res.map((c) => ({
+    sha: c.sha,
+    message: c.commit.message.split('\n')[0],
+    date: c.commit.author?.date ?? '',
+  }))
+}
+
+/** A page folder exactly as it was at a commit: files ready for validatePage / asset checks. */
+export async function readPageAt(
+  gh: GitHub,
+  link: Pick<Link, 'repoOwner' | 'repoName'>,
+  commitSha: string,
+  pageDir: string,
+) {
+  const { files: tree } = await readTree(
+    gh,
+    link.repoOwner,
+    link.repoName,
+    commitSha,
+  )
+  const files: Record<string, Uint8Array> = {}
+  for (const [path, sha] of Object.entries(tree))
+    if (path.startsWith(`${pageDir}/`) && !path.endsWith('preview.svg'))
       files[path] = await readBlob(gh, link.repoOwner, link.repoName, sha)
   return files
 }

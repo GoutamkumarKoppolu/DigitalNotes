@@ -84,6 +84,15 @@ export function MarkdownView({
         </li>
       )
     },
+    // SEC-08: remote images are never loaded; ![alt](url) shows its alt text and the link.
+    img: ({ src, alt }) =>
+      typeof src === 'string' && /^(data|blob):/.test(src) ? (
+        <img src={src} alt={alt ?? ''} />
+      ) : (
+        <span className="muted">
+          [image: {alt || 'untitled'}]{src ? ` (${String(src)})` : ''}
+        </span>
+      ),
     input: ({ checked, type }) =>
       type === 'checkbox' ? (
         <input

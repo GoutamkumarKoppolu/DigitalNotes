@@ -25,7 +25,7 @@ export default defineConfig({
   forbidOnly: true,
   retries: 0,
   // Excalidraw is heavy; more parallel browsers than this starve each other of CPU.
-  workers: process.env.CI ? 2 : 4,
+  workers: process.env.CI ? 2 : 3,
   timeout: 90_000,
   expect: { timeout: 15_000 },
   reporter: [['list'], ['html', { open: 'never' }]],
@@ -44,6 +44,11 @@ export default defineConfig({
       // CDP-only (pen/touch emulation, CPU throttling); offline: Firefox's emulated offline
       // mode fails navigations before the service worker can answer (NS_ERROR_OFFLINE).
       testIgnore: /(tablet|perf|offline)\.spec\.ts/,
+      // Locally (Windows) Playwright-Firefox hangs under the full suite, so it runs the NF-04
+      // cross-browser smoke set plus security/privacy; CI (Linux) runs everything on Firefox.
+      testMatch: process.env.CI
+        ? undefined
+        : /(smoke|headers|persona-priya|persona-arjun|security|privacy)\.spec\.ts/,
       use: { ...devices['Desktop Firefox'], baseURL: MAIN },
     },
     {

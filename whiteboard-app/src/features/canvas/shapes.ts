@@ -970,12 +970,57 @@ const network: Shape[] = [
   },
 ]
 
+// F-MD-05: marks for screenshots — numbered callouts, highlight boxes, pointer arrows.
+const annotations: Shape[] = [
+  ...Array.from({ length: 9 }, (_, i) => ({
+    name: `Callout ${i + 1}`,
+    build: () => [
+      {
+        ...ellipse(0, 0, 44, 44, {
+          bg: '#e03131',
+          label: String(i + 1),
+          size: 20,
+        }),
+        strokeColor: '#e03131',
+      } as S,
+    ],
+  })),
+  {
+    name: 'Highlight box',
+    build: () => [
+      {
+        ...rect(0, 0, 220, 60, { bg: '#ffd43b' }),
+        opacity: 40,
+        strokeColor: '#f08c00',
+      } as S,
+    ],
+  },
+  {
+    name: 'Pointer arrow',
+    build: () => [
+      {
+        type: 'arrow',
+        x: 0,
+        y: 0,
+        points: [
+          [0, 0],
+          [120, -60],
+        ],
+        ...style(),
+        strokeColor: '#e03131',
+        strokeWidth: 4,
+      } as unknown as S,
+    ],
+  },
+]
+
 export const SHAPE_CATEGORIES: Record<string, Shape[]> = {
   Flowchart: flowchart,
   'System design': systemDesign,
   UML: uml,
   'ER / database': er,
   Network: network,
+  Annotations: annotations,
 }
 
 /** Convert a shape to positioned, grouped Excalidraw elements. Needs a browser (text measuring). */

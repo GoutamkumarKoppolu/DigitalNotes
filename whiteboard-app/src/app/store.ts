@@ -3,7 +3,7 @@ import { db, type Page, type Workspace } from '../storage/db'
 import * as repo from '../storage/repo'
 
 type Theme = 'light' | 'dark'
-export type SaveState = 'idle' | 'saving' | 'saved'
+export type SaveState = 'idle' | 'saving' | 'saved' | 'failed'
 
 interface State {
   ready: boolean
@@ -14,9 +14,19 @@ interface State {
   theme: Theme
   notesOpen: boolean
   saveState: SaveState
+  /** NF-05: set by a failed save, cleared only by a successful one (retries pass through 'saving'). */
+  saveFailed: boolean
   notice?: { kind: 'info' | 'error'; text: string }
   /** Which GitHub dialog to reopen after returning from GitHub's login page. */
   pendingGitHub?: 'sync' | 'open'
+  /** Bumped to reload the open page from storage (e.g. after restoring a version). */
+  reloadToken: number
+  /** F-MD-07: images left to read in the OCR queue. */
+  ocrProgress?: { done: number; total: number }
+  /** F-WS-04: show only pages with this tag. */
+  tagFilter?: string
+  /** Work for the canvas to do once a page has loaded: apply a template, or focus an element. */
+  pendingCanvas?: { pageId: string; templateId?: string; elementId?: string }
 
   init(): Promise<void>
   refresh(): Promise<void>
@@ -29,6 +39,15 @@ interface State {
   notify(text: string, kind?: 'info' | 'error'): void
   clearNotice(): void
   clearPendingGitHub(): void
+  setTagFilter(tag?: string): void
+  setPendingCanvas(p?: {
+    pageId: string
+    templateId?: string
+    elementId?: string
+  }): void
+  takePendingCanvas(
+    pageId: string,
+  ): { templateId?: string; elementId?: string } | undefined
 }
 
 const setting = async <T>(key: string) =>
@@ -45,6 +64,8 @@ export const useApp = create<State>((set, get) => ({
     : 'light',
   notesOpen: true,
   saveState: 'idle',
+  saveFailed: false,
+  reloadToken: 0,
 
   async init() {
     const [theme, last, notesOpen] = await Promise.all([
@@ -97,7 +118,7 @@ export const useApp = create<State>((set, get) => ({
   async openWorkspace(id, pageId) {
     const pages = await repo.listPages(id)
     const page = pages.find((p) => p.id === pageId) ?? pages[0]
-    set({ workspaceId: id, pages, pageId: page?.id })
+    set({ workspaceId: id, pages, pageId: page?.id, tagFilter: undefined })
     void remember('last', { workspaceId: id, pageId: page?.id })
   },
 
@@ -126,8 +147,21 @@ export const useApp = create<State>((set, get) => ({
     void remember('notesOpen', notesOpen)
   },
 
-  setSaveState: (saveState) => set({ saveState }),
+  setSaveState: (saveState) =>
+    set((s) => ({
+      saveState,
+      saveFailed:
+        saveState === 'failed' || (s.saveFailed && saveState !== 'saved'),
+    })),
   notify: (text, kind = 'info') => set({ notice: { text, kind } }),
   clearNotice: () => set({ notice: undefined }),
   clearPendingGitHub: () => set({ pendingGitHub: undefined }),
+  setTagFilter: (tagFilter) => set({ tagFilter }),
+  setPendingCanvas: (pendingCanvas) => set({ pendingCanvas }),
+  takePendingCanvas(pageId) {
+    const p = get().pendingCanvas
+    if (p?.pageId !== pageId) return undefined
+    set({ pendingCanvas: undefined })
+    return p
+  },
 }))

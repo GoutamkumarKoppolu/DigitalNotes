@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { APP_NAME } from '../config'
 import { useApp } from './store'
+import { Privacy } from './Privacy'
 
 const OpenDialog = lazy(() => import('../features/github/OpenDialog'))
 
@@ -15,6 +16,7 @@ export function Welcome() {
   } = useApp()
   const [name, setName] = useState('')
   const [opening, setOpening] = useState(() => !!pendingGitHub) // back from GitHub's login page
+  const [privacy, setPrivacy] = useState(false)
   useEffect(() => {
     if (pendingGitHub) clearPendingGitHub()
   }, [pendingGitHub, clearPendingGitHub])
@@ -78,8 +80,12 @@ export function Welcome() {
       </div>
       <p className="privacy">
         No analytics, no tracking, no account. The app talks only to its own
-        site and, if you connect it, to GitHub.
+        site and, if you connect it, to GitHub.{' '}
+        <button className="link" onClick={() => setPrivacy(true)}>
+          Privacy
+        </button>
       </p>
+      {privacy && <Privacy onClose={() => setPrivacy(false)} />}
       {opening && (
         <Suspense fallback={null}>
           <OpenDialog

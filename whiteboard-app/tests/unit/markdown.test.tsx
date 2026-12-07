@@ -26,6 +26,14 @@ test('SEC-07: raw HTML, scripts, handlers and javascript: links are not rendered
     expect(a.getAttribute('rel')).toBe('noopener noreferrer')
 })
 
+test('SEC-08: a Markdown image pointing elsewhere is shown as text, never fetched', () => {
+  const { container } = render(
+    <MarkdownView source={'![tracker](https://example.com/pixel.png)'} />,
+  )
+  expect(container.querySelector('img')).toBeNull()
+  expect(container.textContent).toContain('[image: tracker]')
+})
+
 test('fenced code is highlighted', () => {
   const { container } = render(
     <MarkdownView source={'```python\ndef f():\n    return 1\n```'} />,

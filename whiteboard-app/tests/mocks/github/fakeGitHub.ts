@@ -8,7 +8,12 @@ import { gitBlobSha } from '../../../src/lib/gitBlob'
 
 const API = 'https://api.github.com'
 
-type Commit = { tree: string; parents: string[]; message: string }
+type Commit = {
+  tree: string
+  parents: string[]
+  message: string
+  date?: string
+}
 type Tree = Record<string, string> // path -> blob sha
 export type FakeRepo = {
   owner: string
@@ -68,7 +73,10 @@ export function createFakeGitHub() {
     repo.trees[sha] = sorted
     return sha
   }
-  async function putCommit(repo: FakeRepo, commit: Commit) {
+  let clock = Date.parse('2026-01-01T00:00:00Z')
+  async function putCommit(repo: FakeRepo, input: Commit) {
+    clock += 60_000 // distinct, increasing commit times
+    const commit = { ...input, date: new Date(clock).toISOString() }
     const sha = await sha1(enc.encode(`commit ${JSON.stringify(commit)}`))
     repo.commits[sha] = commit
     return sha
@@ -156,6 +164,31 @@ export function createFakeGitHub() {
         total_count: inst.repos.length,
         repositories: inst.repos.map((n) => repoJson(repos[n])),
       })
+    }),
+    // History (F-GH-12): commits on a branch whose blob at `path` differs from its parent's.
+    http.get(`${API}/repos/:o/:r/commits`, ({ params, request }) => {
+      const repo = repoOf(params.o, params.r)
+      if (!repo) return notFound()
+      const url = new URL(request.url)
+      const path = url.searchParams.get('path') ?? ''
+      let sha: string | undefined =
+        repo.refs[url.searchParams.get('sha') ?? repo.defaultBranch]
+      const out: unknown[] = []
+      while (sha) {
+        const c: Commit = repo.commits[sha]
+        const parent = c.parents[0]
+        const here = repo.trees[c.tree][path]
+        const before = parent
+          ? repo.trees[repo.commits[parent].tree][path]
+          : undefined
+        if (here !== before)
+          out.push({
+            sha,
+            commit: { message: c.message, author: { date: c.date ?? null } },
+          })
+        sha = parent
+      }
+      return HttpResponse.json(out)
     }),
     http.get(`${API}/repos/:o/:r`, ({ params }) => {
       const repo = repoOf(params.o, params.r)
@@ -267,7 +300,7 @@ export function createFakeGitHub() {
       const prefix = dir ? `${dir}/` : ''
       const level = new Map<
         string,
-        { path: string; type: string; sha: string; mode: string }
+        { path: string; type: string; sha: string; mode: string; size?: number }
       >()
       for (const [path, s] of Object.entries(tree)) {
         if (!path.startsWith(prefix)) continue
@@ -281,7 +314,13 @@ export function createFakeGitHub() {
                 sha: [rootSha, ...`${prefix}${first}`.split('/')].join('~'),
                 mode: '040000',
               }
-            : { path: first, type: 'blob', sha: s, mode: '100644' },
+            : {
+                path: first,
+                type: 'blob',
+                sha: s,
+                mode: '100644',
+                size: repo.blobs[s].length,
+              },
         )
       }
       return HttpResponse.json({

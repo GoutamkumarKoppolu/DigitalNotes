@@ -21,6 +21,7 @@ import {
   savePage,
   storeImportedWorkspace,
 } from '../../storage/repo'
+import { parsePageLink } from '../canvas/links'
 import { isImageFile, processImage } from '../media/image'
 import { safeUnzip } from './zip'
 
@@ -69,7 +70,10 @@ export async function sceneToCanvas(
   const canvas = emptyCanvas()
   for (const el of restoreElements(elements, null)) {
     if (el.isDeleted || !ALLOWED_TYPES.has(el.type)) continue
-    const link = el.link && /^https?:\/\//i.test(el.link) ? el.link : null
+    const link =
+      el.link && (/^https?:\/\//i.test(el.link) || parsePageLink(el.link))
+        ? el.link
+        : null
     if (el.type === 'image') {
       const ref = el.fileId ? idMap.get(el.fileId) : undefined
       if (!ref) continue

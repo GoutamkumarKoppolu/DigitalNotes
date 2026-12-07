@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test'
 import {
+  connectViaGitHub,
   createWorkspace,
   GEN,
   pasteFile,
   sceneElements,
-  waitForCanvas,
+  waitForSave,
 } from './helpers'
 import { expect, MARKER, test, TEST_TOKEN } from './github'
 
@@ -24,8 +25,10 @@ async function openSync(page: Page) {
 /** Not connected yet → Connect → (mock login round trip) → the dialog reopens connected. */
 async function connectGitHub(page: Page) {
   await openSync(page)
-  await dialog(page).getByRole('button', { name: 'Connect GitHub' }).click()
-  await waitForCanvas(page)
+  await connectViaGitHub(
+    page,
+    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
+  )
   await expect(dialog(page)).toBeVisible()
 }
 
@@ -158,6 +161,33 @@ test('GH-05 / GH-07 / P1-07 preview, push one commit, then "already up to date"'
   expect(github.requests.filter((r) => r.method !== 'GET').length).toBe(
     writesBefore,
   )
+})
+
+test('SEC-T17 a token in the notes is flagged in the preview; the user can cancel or continue', async ({
+  page,
+  github,
+}) => {
+  await github.addRepo('priya/notes', { files: { 'README.md': 'x' } })
+  github.grant(1, 'priya/notes')
+  await createWorkspace(page, 'Placement Prep')
+  await page
+    .getByLabel('Notes (Markdown)')
+    .fill('deploy key ghp_' + 'a'.repeat(36))
+  await waitForSave(page)
+  await connectGitHub(page)
+  await dialog(page).getByRole('button', { name: 'Use priya/notes' }).click()
+  const flagged = dialog(page).getByRole('list', {
+    name: 'Pages that may contain secrets',
+  })
+  await expect(flagged.getByRole('listitem')).toHaveCount(1)
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click()
+  expect(github.requests.filter((r) => r.method !== 'GET')).toHaveLength(0)
+
+  await openSync(page) // nothing was linked, so the picker comes back
+  await dialog(page).getByRole('button', { name: 'Use priya/notes' }).click()
+  await expect(flagged).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Push' }).click()
+  await expect(dialog(page).getByRole('status')).toContainText('Synced ✓')
 })
 
 test('GH-12 size limits: a 60 MB image is blocked before anything is stored or uploaded', async ({

@@ -21,9 +21,11 @@ import {
   checkRepo,
   downloadWorkspace,
   listGrantedRepos,
+  listPageHistory,
   listRemoteWorkspaces,
   planSync,
   pushSync,
+  readPageAt,
   REFUSED_MESSAGE,
   type LocalWorkspace,
 } from '../../src/features/github/sync'
@@ -375,7 +377,7 @@ describe('sync (spec §10.5)', () => {
     ).toBeGreaterThan(0)
   })
 
-  test('a huge repo whose tree listing is truncated is walked folder by folder', async () => {
+  test('SEC-03 the tree is walked folder by folder, never recursively and never into other folders', async () => {
     await fake.addRepo('t/huge', {
       truncateTrees: true,
       files: {
@@ -396,6 +398,25 @@ describe('sync (spec §10.5)', () => {
         (r) => r.path.includes('/git/trees/') && r.path.includes('~other'),
       ),
     ).toBe(false) // never reads others' folders
+    expect(fake.requests.some((r) => r.path.includes('recursive'))).toBe(false)
+  })
+
+  test('SEC-08 a file over the size limit in our folders is refused before any download', async () => {
+    await fake.addRepo('t/bloated', {
+      files: {
+        '.whiteboard/repo.json': marker,
+        'workspaces/placement-prep/pages/x/assets/big.png': 'x'.repeat(
+          61 * 1024 * 1024,
+        ),
+      },
+    })
+    const ws = await localWorkspace('Placement Prep')
+    await expect(sync(ws, linkFor(ws, 't/bloated'))).rejects.toMatchObject({
+      message: expect.stringContaining('bigger files'),
+    })
+    expect(fake.requests.some((r) => r.path.includes('/git/blobs/'))).toBe(
+      false,
+    )
   })
 })
 
@@ -612,5 +633,40 @@ describe('conflicts and a second device (spec §10.6, §10.8)', () => {
       text('t/r', 'workspaces/placement-prep/pages/untitled/page.json'),
     )
     expect(page.canvas.elements).toEqual([{ id: 'a', type: 'rectangle' }])
+  })
+})
+
+describe('history (F-GH-12)', () => {
+  test('P3-09 core: a page with three synced versions lists newest first and reads any of them back', async () => {
+    await fake.addRepo('meera/courses', {
+      files: { '.whiteboard/repo.json': marker },
+    })
+    const ws = await localWorkspace('ML Course', ['Neural Nets'])
+    const nn = ws.pages[1]
+    let link = linkFor(ws, 'meera/courses')
+    for (const text of ['v1: perceptron', 'v2: backprop', 'v3: dropout']) {
+      await repo.savePage(nn.id, { notesMarkdown: text })
+      link = (await sync(await reload(ws.workspace.id), link)).link
+    }
+    const path = 'workspaces/ml-course/pages/neural-nets/page.json'
+    const history = await listPageHistory(gh, link, path)
+    expect(history).toHaveLength(3)
+    expect(history[0].message).toMatch(/^Update ML Course/)
+    expect(Date.parse(history[0].date)).toBeGreaterThan(
+      Date.parse(history[2].date),
+    )
+
+    const oldest = await readPageAt(
+      gh,
+      link,
+      history[2].sha,
+      'workspaces/ml-course/pages/neural-nets',
+    )
+    expect(
+      JSON.parse(new TextDecoder().decode(oldest[path])).notes.markdown,
+    ).toBe('v1: perceptron')
+    expect(Object.keys(oldest).some((p) => p.endsWith('preview.svg'))).toBe(
+      false,
+    )
   })
 })

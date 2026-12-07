@@ -263,6 +263,27 @@ test('AUTH-07 logout revokes the grant with GitHub and clears the cookie', async
   await logout({ request: post('/api/auth/logout', goodHeaders, rt), env })
   expect(fetchMock).toHaveBeenCalledTimes(3)
 
+  // GitHub refuses or can't be reached: the cookie is still cleared, and the client is told.
+  for (const failure of [
+    () => fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 })),
+    () => fetchMock.mockRejectedValueOnce(new Error('network')),
+  ]) {
+    failure()
+    const failed = await logout({
+      request: post(
+        '/api/auth/logout',
+        goodHeaders,
+        rt,
+        JSON.stringify({ accessToken: ACCESS }),
+      ),
+      env,
+    })
+    expect(failed.status).toBe(502)
+    expect(
+      cookiesOf(failed).find((c) => c.startsWith('__Host-wb_rt=')),
+    ).toMatch(/Max-Age=0/)
+  }
+
   const forbidden = await logout({
     request: post(
       '/api/auth/logout',

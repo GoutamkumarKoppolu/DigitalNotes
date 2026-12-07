@@ -8,6 +8,7 @@ import {
   workspaceDir,
 } from '../../format/serialize'
 import { sha256Hex } from '../../lib/hash'
+import { pagesWithSecrets } from '../../security/secrets'
 import { db, type Link } from '../../storage/db'
 import * as repo from '../../storage/repo'
 import { connect, disconnect, isConnected } from './auth'
@@ -19,6 +20,7 @@ import {
   listGrantedRepos,
   planSync,
   pushSync,
+  repoIsPrivate,
   type RepoInfo,
   type Safety,
   type SyncPlan,
@@ -37,11 +39,17 @@ type Step =
   | { name: 'loading'; text: string }
   | { name: 'connect' }
   | { name: 'pick'; repos: (RepoInfo & { safety?: Safety })[] }
-  | { name: 'public'; repo: RepoInfo; safety: Safety }
+  | { name: 'public'; link: Link }
   | { name: 'conflicts'; link: Link; plan: SyncPlan; safety: Safety }
-  | { name: 'preview'; link: Link; plan: SyncPlan; safety: Safety }
+  | {
+      name: 'preview'
+      link: Link
+      plan: SyncPlan
+      safety: Safety
+      secrets: string[]
+    }
   | { name: 'done'; link: Link; commitSha: string | null }
-  | { name: 'disconnected' }
+  | { name: 'disconnected'; revoked: boolean }
   | { name: 'error'; message: string; kind?: string }
 
 const message = (e: unknown) =>
@@ -73,17 +81,27 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
             message: safety.reason,
             kind: 'refused',
           })
-        const p = await planSync(
-          gh,
-          link,
-          await loadLocalWorkspace(workspaceId),
-          safety,
+        const full = `${link.repoOwner}/${link.repoName}`
+        const acknowledged =
+          (await db.settings.get(`publicAck:${full}`))?.value === true
+        if (
+          !acknowledged &&
+          !(await repoIsPrivate(gh, link.repoOwner, link.repoName))
         )
+          return setStep({ name: 'public', link })
+        const local = await loadLocalWorkspace(workspaceId)
+        const p = await planSync(gh, link, local, safety)
         if (p.conflicts.length)
           return setStep({ name: 'conflicts', link, plan: p, safety })
         if (!p.changes.length)
           return setStep({ name: 'done', link, commitSha: null })
-        setStep({ name: 'preview', link, plan: p, safety })
+        setStep({
+          name: 'preview',
+          link,
+          plan: p,
+          safety,
+          secrets: pagesWithSecrets(local.pages),
+        })
       } catch (e) {
         if (e instanceof GitHubError && e.kind === 'notFound')
           return setStep({
@@ -130,12 +148,8 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
     })()
   }, [workspaceId, plan, pick])
 
-  async function choose(r: RepoInfo, safety: Safety) {
+  async function choose(r: RepoInfo) {
     if (!workspaceId) return
-    const acknowledged =
-      (await db.settings.get(`publicAck:${r.owner}/${r.name}`))?.value === true
-    if (!r.private && !acknowledged)
-      return setStep({ name: 'public', repo: r, safety })
     const link: Link = {
       workspaceId,
       repoOwner: r.owner,
@@ -254,12 +268,12 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
         }}
         onChoose={choose}
         onRefresh={pick}
-        onAcknowledge={async (r, safety) => {
+        onAcknowledge={async (link) => {
           await db.settings.put({
-            key: `publicAck:${r.owner}/${r.name}`,
+            key: `publicAck:${link.repoOwner}/${link.repoName}`,
             value: true,
           })
-          await choose(r, safety)
+          await plan(link)
         }}
         onCancelPublic={pick}
         onResolve={resolve}
@@ -271,8 +285,7 @@ export default function SyncDialog({ onClose }: { onClose: () => void }) {
           else await pick()
         }}
         onDisconnect={async () => {
-          await disconnect()
-          setStep({ name: 'disconnected' })
+          setStep({ name: 'disconnected', revoked: await disconnect() })
         }}
         onClose={onClose}
       />
@@ -284,9 +297,9 @@ interface BodyProps {
   step: Step
   workspaceName: string
   onConnect: () => void
-  onChoose: (r: RepoInfo, s: Safety) => void
+  onChoose: (r: RepoInfo) => void
   onRefresh: () => void
-  onAcknowledge: (r: RepoInfo, s: Safety) => void
+  onAcknowledge: (link: Link) => void
   onCancelPublic: () => void
   onResolve: (
     link: Link,
@@ -353,7 +366,7 @@ function Body(p: BodyProps) {
                   </span>
                   <button
                     disabled={!r.safety || r.safety.status === 'refused'}
-                    onClick={() => r.safety && p.onChoose(r, r.safety)}
+                    onClick={() => p.onChoose(r)}
                     aria-label={`Use ${full}`}
                     title={
                       r.safety?.status === 'refused'
@@ -405,7 +418,7 @@ function Body(p: BodyProps) {
       <>
         <p role="alert">
           <strong>
-            {step.repo.owner}/{step.repo.name}
+            {step.link.repoOwner}/{step.link.repoName}
           </strong>{' '}
           is public. Anyone can see these pages, their notes and their images.
         </p>
@@ -422,7 +435,7 @@ function Body(p: BodyProps) {
           <button
             className="primary"
             disabled={!ack}
-            onClick={() => p.onAcknowledge(step.repo, step.safety)}
+            onClick={() => p.onAcknowledge(step.link)}
           >
             Continue
           </button>
@@ -500,6 +513,19 @@ function Body(p: BodyProps) {
             ? ` · ${step.plan.renames.length} renamed`
             : ''}
         </p>
+        {step.secrets.length > 0 && (
+          <div role="alert" className="sync-warning">
+            <p>
+              These pages contain text that looks like a password, key or token.
+              Remove it before saving unless you meant to:
+            </p>
+            <ul aria-label="Pages that may contain secrets">
+              {step.secrets.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {step.plan.renames.map((r) => (
           <p key={r.from} className="muted">
             Moved: {r.from} → {r.to}
@@ -561,10 +587,17 @@ function Body(p: BodyProps) {
   if (step.name === 'disconnected')
     return (
       <>
-        <p role="status">
-          Disconnected. The app’s access token was revoked and removed from this
-          browser.
-        </p>
+        {step.revoked ? (
+          <p role="status">
+            Disconnected. The app’s access token was revoked and removed from
+            this browser.
+          </p>
+        ) : (
+          <p role="alert">
+            This browser is disconnected, but GitHub could not be reached to
+            revoke the app’s access. Revoke it on GitHub to be sure.
+          </p>
+        )}
         <p>
           To remove the app from your repos completely,{' '}
           <a href={INSTALLATIONS_URL} target="_blank" rel="noopener noreferrer">

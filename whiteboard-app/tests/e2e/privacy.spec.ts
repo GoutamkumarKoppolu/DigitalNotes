@@ -89,3 +89,29 @@ test('EC-09 full use without ever connecting GitHub', async ({
 
   expect(githubCalls).toEqual([])
 })
+
+test('Privacy page (spec §12) from the welcome screen and the More menu', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Privacy' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Privacy' })
+  for (const text of [
+    'no database',
+    'stores nothing and logs nothing',
+    'you select',
+    'No analytics. No tracking.',
+  ])
+    await expect(dialog).toContainText(text)
+  await expect(dialog.getByRole('link')).toHaveAttribute(
+    'href',
+    /^https:\/\/github\.com\//,
+  )
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await createWorkspace(page, 'Notes')
+  await page.locator('summary', { hasText: 'More' }).click()
+  await page.getByRole('button', { name: 'Privacy' }).click()
+  await expect(dialog).toContainText('no user accounts')
+})

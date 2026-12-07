@@ -13,3 +13,5 @@ coverage
 public/excalidraw-assets/fonts
 tests/fixtures/generated
 dist-webkit
+public/ocr/*
+!public/ocr/.gitkeep
