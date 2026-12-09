@@ -230,14 +230,14 @@ const syncDialog = (page: Page) =>
   page.getByRole('dialog', { name: 'Save to GitHub' })
 
 async function sync(page: Page, first: boolean) {
-  await page
-    .locator('.topbar')
-    .getByRole('button', { name: 'Save to GitHub' })
-    .click()
-  if (first) {
+  const topbar = page.locator('.topbar')
+  if (!first)
+    await topbar.getByRole('button', { name: 'Save to GitHub' }).click()
+  else {
+    // Signed out: the top bar offers Connect, and the Save dialog opens on return.
     await connectViaGitHub(
       page,
-      syncDialog(page).getByRole('button', { name: 'Connect GitHub' }),
+      topbar.getByRole('button', { name: 'Connect GitHub', exact: true }),
     )
     await syncDialog(page)
       .getByRole('button', { name: 'Use meera/courses' })

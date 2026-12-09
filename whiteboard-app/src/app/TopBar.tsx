@@ -23,6 +23,8 @@ interface Props {
   readOnly: boolean
   onFiles: (files: File[]) => void
   onSaveToGitHub: () => void
+  onConnectGitHub: () => void
+  onDisconnectGitHub: () => void
   onShortcuts: () => void
   onPrivacy: () => void
   onSearch: () => void
@@ -72,6 +74,8 @@ export function TopBar({
   readOnly,
   onFiles,
   onSaveToGitHub,
+  onConnectGitHub,
+  onDisconnectGitHub,
   onShortcuts,
   onPrivacy,
   onSearch,
@@ -95,6 +99,7 @@ export function TopBar({
     notify,
     sidebarOpen,
     setSidebarOpen,
+    githubConnected,
   } = useApp()
   const imageInput = useRef<HTMLInputElement>(null)
   const importInput = useRef<HTMLInputElement>(null)
@@ -414,21 +419,54 @@ export function TopBar({
           </Tip>
         </div>
 
-        <Tip
-          title="Save to GitHub"
-          text="Optional. Keeps a copy of this workspace in a GitHub repo you choose: a backup with history, on any device."
-          shortcut={`${mod}+Shift+S`}
-          align="end"
-        >
-          <button
-            className="primary github"
-            aria-label="Save to GitHub"
-            onClick={onSaveToGitHub}
+        {githubConnected ? (
+          <>
+            <Tip
+              title="Disconnect GitHub"
+              text="Sign this browser out of GitHub. Your boards stay here and in your repos."
+              align="end"
+            >
+              <button
+                className="github"
+                aria-label="Disconnect GitHub"
+                onClick={onDisconnectGitHub}
+              >
+                <I.LogOut />
+                <span className="btn-label">Disconnect GitHub</span>
+              </button>
+            </Tip>
+            <Tip
+              title="Save to GitHub"
+              text="Keeps a copy of this workspace in a GitHub repo you choose: a backup with history, on any device."
+              shortcut={`${mod}+Shift+S`}
+              align="end"
+            >
+              <button
+                className="primary github"
+                aria-label="Save to GitHub"
+                onClick={onSaveToGitHub}
+              >
+                <I.GitHubIcon />
+                <span className="btn-label">Save to GitHub</span>
+              </button>
+            </Tip>
+          </>
+        ) : (
+          <Tip
+            title="Connect GitHub"
+            text="Optional. Sign in to GitHub to keep your workspaces in a repo you choose: a backup with history, on any device. The app sees only the repos you pick."
+            align="end"
           >
-            <I.GitHubIcon />
-            <span className="btn-label">Save to GitHub</span>
-          </button>
-        </Tip>
+            <button
+              className="primary github"
+              aria-label="Connect GitHub"
+              onClick={onConnectGitHub}
+            >
+              <I.GitHubIcon />
+              <span className="btn-label">Connect GitHub</span>
+            </button>
+          </Tip>
+        )}
       </div>
     </header>
   )

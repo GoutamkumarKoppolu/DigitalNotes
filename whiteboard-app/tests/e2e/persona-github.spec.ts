@@ -17,18 +17,23 @@ async function openSync(page: Page) {
   await expect(dialog(page)).toBeVisible()
 }
 
+/** Signed out, the top bar offers only Connect; back from GitHub, the Save dialog opens. */
+async function connectFromTopBar(page: Page) {
+  await connectViaGitHub(
+    page,
+    page
+      .locator('.topbar')
+      .getByRole('button', { name: 'Connect GitHub', exact: true }),
+  )
+  await expect(dialog(page)).toBeVisible()
+}
+
 async function connectAndSync(
   page: Page,
   repo: string,
   { connected = false } = {},
 ) {
-  await openSync(page)
-  if (!connected) {
-    await connectViaGitHub(
-      page,
-      dialog(page).getByRole('button', { name: 'Connect GitHub' }),
-    )
-  }
+  await (connected ? openSync(page) : connectFromTopBar(page))
   await dialog(page)
     .getByRole('button', { name: `Use ${repo}` })
     .click()
@@ -107,10 +112,10 @@ async function openFromGitHub(page: Page, repo: string, workspace: string) {
   await dialog(page, 'Open from GitHub')
     .getByRole('button', { name: 'Connect GitHub' })
     .click()
-  await expect(dialog(page, 'Open from GitHub')).toBeVisible()
-  await dialog(page, 'Open from GitHub')
-    .getByRole('button', { name: `Open ${repo}` })
-    .click()
+  // Only one boards repo is shared, so the dialog goes straight to its workspaces.
+  await expect(dialog(page, 'Open from GitHub')).toContainText(
+    `Workspaces in ${repo}`,
+  )
   await dialog(page, 'Open from GitHub')
     .getByRole('button', { name: `Open workspace ${workspace}` })
     .click()
@@ -127,11 +132,7 @@ test('P2-06 / SEC-T13 a public repo needs an explicit "I understand"; cancel wri
   })
   github.grant(1, 'arjun/payments-design')
   await createWorkspace(page, 'Payments Platform Design')
-  await openSync(page)
-  await connectViaGitHub(
-    page,
-    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
-  )
+  await connectFromTopBar(page)
 
   await dialog(page)
     .getByRole('button', { name: 'Use arjun/payments-design' })
@@ -169,11 +170,7 @@ test('SEC-14 a linked repo that is later made public asks again before the next 
   await github.addRepo('arjun/notes', { files: { 'README.md': 'x' } })
   github.grant(1, 'arjun/notes')
   await createWorkspace(page, 'Payments Platform Design')
-  await openSync(page)
-  await connectViaGitHub(
-    page,
-    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
-  )
+  await connectFromTopBar(page)
   await dialog(page).getByRole('button', { name: 'Use arjun/notes' }).click()
   await dialog(page).getByRole('button', { name: 'Push' }).click()
   await expect(dialog(page).getByRole('status')).toContainText('Synced ✓')
@@ -321,13 +318,9 @@ test('README "Open in InkVault" link: name asked before the first save, link ope
   await page.goto('/')
   await page.getByRole('button', { name: 'Create' }).click()
   await waitForCanvas(page)
-  await openSync(page)
+  await connectFromTopBar(page)
   await dialog(page).getByLabel('Name this workspace first?').fill('ML Course')
   await dialog(page).getByRole('button', { name: 'Continue' }).click()
-  await connectViaGitHub(
-    page,
-    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
-  )
   await dialog(page).getByRole('button', { name: 'Use meera/courses' }).click()
   await dialog(page).getByRole('button', { name: 'Push' }).click()
   await expect(dialog(page).getByRole('status')).toContainText('Synced ✓')
@@ -405,11 +398,7 @@ test('giving access to a new repo on GitHub returns to the Save dialog with that
   })
   github.grant(1, 'meera/courses')
   await createWorkspace(page, 'Cloud Course')
-  await openSync(page)
-  await connectViaGitHub(
-    page,
-    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
-  )
+  await connectFromTopBar(page)
   await expect(
     dialog(page).getByRole('button', { name: 'Use meera/courses' }),
   ).toBeVisible()

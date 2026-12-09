@@ -14,6 +14,7 @@ import { db, type Link } from '../../storage/db'
 import * as repo from '../../storage/repo'
 import { connect, disconnect, isConnected, manageRepoAccess } from './auth'
 import { GitHubError } from './client'
+import { DisconnectedMessage } from './DisconnectDialog'
 import { gh, loadLocalWorkspace } from './local'
 import {
   checkRepo,
@@ -35,7 +36,6 @@ const NEW_REPO_URL = `https://github.com/new?${new URLSearchParams({
   visibility: 'private',
   owner: '@me',
 })}`
-const INSTALLATIONS_URL = 'https://github.com/settings/installations'
 
 type Choice = 'mine' | 'github' | 'both'
 type Step =
@@ -756,28 +756,7 @@ function Body(p: BodyProps) {
     )
 
   if (step.name === 'disconnected')
-    return (
-      <>
-        {step.revoked ? (
-          <p role="status">
-            Disconnected. The app’s access token was revoked and removed from
-            this browser.
-          </p>
-        ) : (
-          <p role="alert">
-            This browser is disconnected, but GitHub could not be reached to
-            revoke the app’s access. Revoke it on GitHub to be sure.
-          </p>
-        )}
-        <p>
-          To remove the app from your repos completely,{' '}
-          <a href={INSTALLATIONS_URL} target="_blank" rel="noopener noreferrer">
-            uninstall it on GitHub
-          </a>
-          .
-        </p>
-      </>
-    )
+    return <DisconnectedMessage revoked={step.revoked} />
 
   return (
     <>

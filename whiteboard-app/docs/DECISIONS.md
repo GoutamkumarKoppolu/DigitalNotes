@@ -201,3 +201,11 @@ Newest first. Format: date · decision · why.
   - Click adds a shape. Dragging uses Excalidraw's own library drag data (`application/vnd.excalidrawlib+json`), so the drop works like the Library panel.
 - **Library tab:** it now holds only the user's own items and added community libraries.
 - **Unchanged:** shape ids and catalogue names (`shapes.ts`), so saved boards and the command palette are unaffected. The grouping is display-only (`shapeSections.ts`); a unit test checks every shape appears exactly once.
+
+## 2026-12-09 · Top bar GitHub buttons follow the connection; one boards repo opens directly (human request)
+- **Top bar:** signed out, it shows only **Connect GitHub**. Signed in, it shows **Save to GitHub** and **Disconnect GitHub**. Before, it always showed Save to GitHub, and Disconnect was only inside the Save dialog, on two of its screens.
+  - Connect goes straight to GitHub's sign-in (spec §10 step 1) and returns to the Save dialog, as the dialog's own Connect does. `Ctrl+Shift+S`, the command palette and the sidebar's "Save to GitHub" still open the Save dialog when signed out; it starts with its Connect step.
+  - Disconnect asks first, then revokes and shows the uninstall link (F-GH-10, SEC-15). The message is shared with the Save dialog (`DisconnectedMessage`).
+  - The state comes from the stored "has connected" flag, which `auth.ts` mirrors into the app store. The store reads the flag itself at start-up, so GitHub code is still loaded only when needed (spec §3 principle 8). An expired sign-in (401 on refresh) flips the buttons back to Connect.
+  - Not done: other tabs learn about a disconnect only after a reload.
+- **Open from GitHub:** when exactly one granted repo holds InkVault boards, the repo list is skipped and its workspaces are shown, headed "Workspaces in owner/repo". A "Give InkVault access" button on that screen is the way to reach another repo. Workspaces are still fetched one at a time, when clicked, and kept in the browser (the human chose this over viewing straight from GitHub without a local copy).
