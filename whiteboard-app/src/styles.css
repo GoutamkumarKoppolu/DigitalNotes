@@ -334,6 +334,8 @@ kbd {
 }
 .ws-switcher {
   display: grid;
+  /* A long workspace name must not widen the sidebar. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .ws-switcher label,
