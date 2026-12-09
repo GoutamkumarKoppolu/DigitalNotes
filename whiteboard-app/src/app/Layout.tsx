@@ -45,6 +45,7 @@ import { importFiles } from '../features/io/importers'
 import NotesPanel from '../features/notes/NotesPanel'
 import { Sidebar } from '../features/workspaces/Sidebar'
 import { useWorkspaceLock } from '../features/workspaces/useWorkspaceLock'
+import { db } from '../storage/db'
 import * as repo from '../storage/repo'
 import { Privacy } from './Privacy'
 import { Shortcuts } from './Shortcuts'
@@ -57,6 +58,16 @@ const Canvas = lazy(() => import('../features/canvas/Canvas'))
 const SyncDialog = lazy(() => import('../features/github/SyncDialog'))
 const OpenDialog = lazy(() => import('../features/github/OpenDialog'))
 const HistoryDialog = lazy(() => import('../features/github/HistoryDialog'))
+const DisconnectDialog = lazy(
+  () => import('../features/github/DisconnectDialog'),
+)
+
+/** Top bar's Connect GitHub: straight to GitHub's sign-in, back to the Save to GitHub dialog. */
+async function connectGitHub() {
+  const { connect } = await import('../features/github/auth')
+  await db.settings.put({ key: 'githubPending', value: 'sync' })
+  connect()
+}
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement &&
@@ -94,6 +105,7 @@ export function Layout() {
     | 'history'
     | 'libraries'
     | 'mermaid-guide'
+    | 'disconnect'
     | null
   >(() =>
     pendingGitHub ? (pendingGitHub === 'open' ? 'open' : 'github') : null,
@@ -443,6 +455,8 @@ export function Layout() {
           readOnly={readOnly}
           onFiles={(f) => void onFiles(f)}
           onSaveToGitHub={() => setDialog('github')}
+          onConnectGitHub={() => void connectGitHub()}
+          onDisconnectGitHub={() => setDialog('disconnect')}
           onShortcuts={() => setDialog('shortcuts')}
           onPrivacy={() => setDialog('privacy')}
           onSearch={() => setDialog('search')}
@@ -577,6 +591,9 @@ export function Layout() {
       )}
       <Suspense fallback={null}>
         {dialog === 'github' && <SyncDialog onClose={() => setDialog(null)} />}
+        {dialog === 'disconnect' && (
+          <DisconnectDialog onClose={() => setDialog(null)} />
+        )}
         {dialog === 'history' && (
           <HistoryDialog onClose={() => setDialog(null)} />
         )}

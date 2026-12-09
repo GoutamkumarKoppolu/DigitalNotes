@@ -35,10 +35,8 @@ for (const theme of ['light', 'dark'] as const) {
     await audit(page, 'shortcuts dialog')
     await page.keyboard.press('Escape')
 
-    await page
-      .locator('.topbar')
-      .getByRole('button', { name: 'Save to GitHub' })
-      .click()
+    // Signed out, the top bar shows Connect GitHub; the shortcut still opens the Save dialog.
+    await page.keyboard.press('ControlOrMeta+Shift+S')
     await audit(page, 'save to GitHub dialog')
   })
 }

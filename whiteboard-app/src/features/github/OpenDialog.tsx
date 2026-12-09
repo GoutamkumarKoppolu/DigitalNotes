@@ -104,6 +104,8 @@ export default function OpenDialog({
       for (const r of repos)
         if ((await checkRepo(gh, r.owner, r.name)).status === 'marker')
           usable.push(r)
+      // Usually there is one boards repo: skip the list and show its workspaces.
+      if (usable.length === 1) return await openRepo(usable[0])
       setStep({ name: 'repos', repos: usable })
     } catch (e) {
       fail(e)
@@ -230,7 +232,10 @@ export default function OpenDialog({
               ))}
             </ul>
           ) : (
-            <p>No repos with saved workspaces are shared with the app.</p>
+            <p>
+              No repos with saved workspaces are shared with the app. To start
+              one, close this and click Save to GitHub.
+            </p>
           )}
           <div className="modal-actions">
             <button onClick={() => void manageRepoAccess('open')}>
@@ -257,7 +262,17 @@ export default function OpenDialog({
       )}
       {step.name === 'workspaces' && (
         <>
-          {step.note && <p>{step.note}</p>}
+          <p>
+            {step.note ?? (
+              <>
+                Workspaces in{' '}
+                <strong>
+                  {step.repo.owner}/{step.repo.name}
+                </strong>
+                :
+              </>
+            )}
+          </p>
           <ul className="repo-list" aria-label="Workspaces in this repo">
             {step.list.map((ws) => (
               <li key={ws.slug}>
@@ -274,6 +289,12 @@ export default function OpenDialog({
             ))}
           </ul>
           {!step.list.length && <p>This repo has no workspaces yet.</p>}
+          <div className="modal-actions">
+            {/* The repo list may have been skipped: this is how to reach another repo. */}
+            <button onClick={() => void manageRepoAccess('open')}>
+              Give {APP_NAME} access
+            </button>
+          </div>
         </>
       )}
       {step.name === 'exists' && (

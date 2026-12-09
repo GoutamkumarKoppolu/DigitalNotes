@@ -22,12 +22,13 @@ async function openSync(page: Page) {
   await expect(dialog(page)).toBeVisible()
 }
 
-/** Not connected yet → Connect → (mock login round trip) → the dialog reopens connected. */
+/** Not connected yet → top bar's Connect → (mock login round trip) → the Save dialog opens. */
 async function connectGitHub(page: Page) {
-  await openSync(page)
   await connectViaGitHub(
     page,
-    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
+    page
+      .locator('.topbar')
+      .getByRole('button', { name: 'Connect GitHub', exact: true }),
   )
   await expect(dialog(page)).toBeVisible()
 }
@@ -265,8 +266,67 @@ test('GH-13 / SEC-T14 disconnect: logout called with the in-memory token, link t
   ).toHaveAttribute('href', 'https://github.com/settings/installations')
   expect(github.authCalls.at(-1)).toBe(`logout {"accessToken":"${TEST_TOKEN}"}`)
   await dialog(page).getByRole('button', { name: 'Close' }).click()
-  await openSync(page)
+  // Disconnected: the top bar offers only Connect.
+  const topbar = page.locator('.topbar')
   await expect(
-    dialog(page).getByRole('button', { name: 'Connect GitHub' }),
+    topbar.getByRole('button', { name: 'Connect GitHub', exact: true }),
+  ).toBeVisible()
+  await expect(
+    topbar.getByRole('button', { name: 'Save to GitHub' }),
+  ).toHaveCount(0)
+  await expect(
+    topbar.getByRole('button', { name: 'Disconnect GitHub' }),
+  ).toHaveCount(0)
+})
+
+test('GH-13b the top bar shows Connect, then Save and Disconnect; Disconnect asks first', async ({
+  page,
+  github,
+}) => {
+  await github.addRepo('priya/notes', {
+    files: { '.whiteboard/repo.json': MARKER },
+  })
+  github.grant(1, 'priya/notes')
+  await createWorkspace(page, 'Placement Prep')
+  const topbar = page.locator('.topbar')
+  await expect(
+    topbar.getByRole('button', { name: 'Save to GitHub' }),
+  ).toHaveCount(0)
+  await connectGitHub(page)
+  await dialog(page).getByRole('button', { name: 'Close' }).click()
+  await expect(
+    topbar.getByRole('button', { name: 'Connect GitHub', exact: true }),
+  ).toHaveCount(0)
+  await expect(
+    topbar.getByRole('button', { name: 'Save to GitHub' }),
+  ).toBeVisible()
+  await page.reload() // the connected state is remembered, not only kept in memory
+  await expect(
+    topbar.getByRole('button', { name: 'Save to GitHub' }),
+  ).toBeVisible()
+
+  const ask = page.getByRole('dialog', { name: 'Disconnect GitHub' })
+  const loggedOut = () => github.authCalls.some((c) => c.startsWith('logout'))
+  await topbar.getByRole('button', { name: 'Disconnect GitHub' }).click()
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(
+    topbar.getByRole('button', { name: 'Save to GitHub' }),
+  ).toBeVisible()
+  expect(loggedOut()).toBe(false)
+
+  await topbar.getByRole('button', { name: 'Disconnect GitHub' }).click()
+  await ask.getByRole('button', { name: 'Disconnect', exact: true }).click()
+  await expect(ask.getByRole('status')).toContainText('Disconnected')
+  await expect(
+    ask.getByRole('link', { name: 'uninstall it on GitHub' }),
+  ).toHaveAttribute('href', 'https://github.com/settings/installations')
+  expect(loggedOut()).toBe(true)
+  await ask.getByRole('button', { name: 'Close' }).click()
+  await expect(
+    topbar.getByRole('button', { name: 'Connect GitHub', exact: true }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    topbar.getByRole('button', { name: 'Connect GitHub', exact: true }),
   ).toBeVisible()
 })

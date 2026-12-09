@@ -22,6 +22,8 @@ interface State {
   notice?: { kind: 'info' | 'error'; text: string }
   /** Which GitHub dialog to reopen after returning from GitHub's login or repo-access page. */
   pendingGitHub?: 'sync' | 'open'
+  /** Mirrors auth.ts's "has connected" flag: the top bar shows Connect, or Save and Disconnect. */
+  githubConnected: boolean
   /** From an "Open in InkVault" link in a synced repo's README: what to open. */
   openTarget?: OpenTarget
   /** Bumped to reload the open page from storage (e.g. after restoring a version). */
@@ -73,6 +75,7 @@ export const useApp = create<State>((set, get) => ({
   sidebarOpen: window.matchMedia?.('(min-width: 901px)').matches ?? true,
   saveState: 'idle',
   saveFailed: false,
+  githubConnected: false,
   reloadToken: 0,
 
   async init() {
@@ -123,7 +126,11 @@ export const useApp = create<State>((set, get) => ({
           'error',
         )
     }
-    set({ ready: true })
+    // Read the flag itself: importing auth.ts here would load GitHub code for everyone.
+    set({
+      ready: true,
+      githubConnected: (await setting<boolean>('githubConnected')) === true,
+    })
   },
 
   async refresh() {

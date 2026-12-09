@@ -246,7 +246,9 @@ Not a user, but tests must assume one: a malicious board file shared online, a c
 | GH-10 | Rate limited (403, `x-ratelimit-remaining: 0`) | Message with reset time; no partial commit |
 | GH-11 | Network drops mid-sync | No ref update; retry produces one commit, not two |
 | GH-12 | Size limits | 6 MB image → warning; 60 MB image → blocked before any upload |
-| GH-13 | Disconnect | `POST /api/auth/logout` called; memory cleared; link to installations shown; next Sync asks to connect |
+| GH-13 | Disconnect | `POST /api/auth/logout` called; memory cleared; link to installations shown; the top bar offers only Connect GitHub |
+| GH-13b | Top bar GitHub buttons | Signed out: only **Connect GitHub**, which goes to GitHub and returns to the Save dialog. Signed in: **Save to GitHub** and **Disconnect GitHub**, also after a reload. Disconnect asks first; Cancel calls nothing; confirming revokes and shows the uninstall link |
+| GH-17 | Open from GitHub, one boards repo | The repo list is skipped: the dialog shows "Workspaces in owner/repo" and its workspaces straight away (tested in P3-06 and P3-07) |
 | GH-14 | Page deleted locally | Preview lists the deletion; only that page folder removed in the commit |
 | GH-15 | README rules | Workspace README regenerated deterministically; root README created only if missing, never modified |
 | GH-16 | **API allowlist audit** | Across *all* E2E tests, every GitHub call matches the allowlist below. Anything else fails the run |

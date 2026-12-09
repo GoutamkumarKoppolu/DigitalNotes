@@ -60,11 +60,11 @@ test('EC-09 full use without ever connecting GitHub', async ({
   await page.reload()
   await waitForCanvas(page)
 
-  // Never nagged: the only GitHub UI is the neutral button, no badge, no prompt.
+  // Never nagged: the only GitHub UI is the neutral Connect button, no badge, no prompt.
   const button = page
     .locator('.topbar')
-    .getByRole('button', { name: 'Save to GitHub' })
-  await expect(button).toHaveText('Save to GitHub')
+    .getByRole('button', { name: 'Connect GitHub', exact: true })
+  await expect(button).toHaveText('Connect GitHub')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(
     page.locator('.notice', { hasText: /github|connect/i }),

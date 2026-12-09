@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { useApp } from '../../src/app/store'
 import {
   connect,
   disconnect,
@@ -135,6 +136,20 @@ test('GH-13 / SEC-15: disconnect posts the in-memory token to logout and forgets
   await expect(disconnect()).resolves.toBe(false)
   fetchMock.mockResolvedValueOnce(new Response('{}', { status: 502 }))
   await expect(disconnect()).resolves.toBe(false)
+})
+
+test("the top bar's connected flag follows connect, an expired sign-in and disconnect", async () => {
+  const connected = () => useApp.getState().githubConnected
+  history.replaceState(null, '', '/?github=connected')
+  await handleAuthRedirect()
+  expect(connected()).toBe(true)
+  fetchMock.mockResolvedValueOnce(new Response('{}', { status: 401 }))
+  await getToken()
+  expect(connected()).toBe(false)
+  history.replaceState(null, '', '/?github=connected')
+  await handleAuthRedirect()
+  await disconnect()
+  expect(connected()).toBe(false)
 })
 
 test('concurrent callers share one refresh (refresh tokens rotate)', async () => {

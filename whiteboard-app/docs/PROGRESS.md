@@ -70,6 +70,9 @@ Vite + React + TS strict, ESLint/Prettier, Vitest, Playwright (3 browsers), CSP 
 ## 2026-12-07 · Repo access without tab juggling
 "Give InkVault access" now opens GitHub in the same tab, and GitHub returns the user to the dialog. A single new repo goes straight to the push preview. "Create new repo" opens GitHub's form filled in. The repo list refreshes when the user comes back to the tab. See DECISIONS 2026-12-07. **Human step:** in both GitHub Apps, turn off "Request user authorization (OAuth) during installation", set the Setup URL, and turn on "Redirect on update" (config doc table).
 
+## 2026-12-09 · GitHub buttons in the top bar; README guide
+The top bar shows Connect GitHub when signed out, and Save to GitHub plus Disconnect GitHub when signed in. Open from GitHub skips the repo list when there is only one boards repo. The root README links the live site (https://inkvault-5bw.pages.dev/) and explains workspaces, pages and the repo layout. See DECISIONS 2026-12-09. Tests: GH-13b (E2E), GH-17 (in P3-06 and P3-07), and a unit test for the connected flag.
+
 ## Next (human)
 Decide D1 (name), D2 (domain) and D5 (PAT mode). Register the GitHub Apps, set up Cloudflare Pages, run the live smoke test (config doc §9.1), complete the release checklist, deploy to production. Add a LICENSE file (package.json says MIT; the copyright holder is yours to name).
 

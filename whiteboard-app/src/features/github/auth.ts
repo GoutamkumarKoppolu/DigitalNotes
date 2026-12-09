@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { useApp } from '../../app/store'
 import { db } from '../../storage/db'
 
 // SEC-06: the access token lives in this module's memory only — never in localStorage,
@@ -18,8 +19,10 @@ export class AuthUnavailableError extends Error {}
 
 export const isConnected = async () =>
   (await db.settings.get(CONNECTED))?.value === true
-const setConnected = (value: boolean) =>
-  db.settings.put({ key: CONNECTED, value })
+async function setConnected(value: boolean) {
+  await db.settings.put({ key: CONNECTED, value })
+  useApp.setState({ githubConnected: value }) // the top bar's GitHub buttons follow this
+}
 
 /** What to tell the user for each failure reason /api/auth/callback reports (server/auth.ts). */
 const AUTH_ERRORS: Record<string, string> = {
