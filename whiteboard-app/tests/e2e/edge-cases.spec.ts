@@ -141,3 +141,27 @@ test('NF-05 storage full: clear message, a download that keeps the unsaved work,
   expect(record?.notesMarkdown).toBe('remember this too')
   expect((await sceneElements(page)).length).toBe(2)
 })
+
+test('EC-10 a long workspace name keeps every sidebar control inside the sidebar', async ({
+  page,
+}) => {
+  await createWorkspace(page, 'Claude exam preparation and revision notes 2026')
+  const sidebar = page.locator('.sidebar')
+  const right = (box: { x: number; width: number } | null) =>
+    box ? box.x + box.width : Infinity
+  const edge = right(await sidebar.boundingBox())
+  for (const name of [
+    'Open from GitHub',
+    'New workspace',
+    /^Rename workspace/,
+    /^Delete workspace/,
+  ]) {
+    const button = sidebar.getByRole('button', { name })
+    expect(right(await button.boundingBox())).toBeLessThanOrEqual(edge)
+  }
+  expect(
+    await page
+      .locator('.sidebar')
+      .evaluate((s) => s.scrollWidth <= s.clientWidth),
+  ).toBe(true)
+})

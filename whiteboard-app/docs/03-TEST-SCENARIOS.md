@@ -375,7 +375,8 @@ Also fails if: any tree entry path fails the path guard; any request targets a b
 | EC-06 | 2 | Repo access revoked on GitHub between syncs (mock 404) | Message "This app no longer has access to <repo>" + "Manage repo access"; local data intact |
 | EC-07 | 2 | Default branch is `master` or `trunk` | Uses the repo's default branch |
 | EC-08 | 3 | OCR on a 20-image page | Runs in a worker; UI stays responsive; progress shown; can be cancelled |
-| EC-09 | 1 | **Never connect GitHub** (spec §3 principle 8). Create two workspaces, add/rename/reorder pages, draw, paste an image, write notes, export PNG and zip, import the zip, reload — never touching any GitHub control | Every action succeeds; **zero** requests to `/api/auth/*` or `api.github.com` (asserted from the network log); no modal, banner or toast asks the user to connect; the top-bar button reads "Save to GitHub" with no warning badge; at most one dismissible "browser-only" hint per workspace, offering Export and Save to GitHub equally |
+| EC-09 | 1 | **Never connect GitHub** (spec §3 principle 8). Create two workspaces, add/rename/reorder pages, draw, paste an image, write notes, export PNG and zip, import the zip, reload — never touching any GitHub control | Every action succeeds; **zero** requests to `/api/auth/*` or `api.github.com` (asserted from the network log); no modal, banner or toast asks the user to connect; the top-bar button reads "Connect GitHub" with no warning badge; at most one dismissible "browser-only" hint per workspace, offering Export and Save to GitHub equally |
+| EC-10 | 1 | Long workspace name (about 50 characters) | The workspace list shortens the name; New, Open, Rename and Delete stay inside the sidebar; the sidebar does not scroll sideways |
 
 ---
 
